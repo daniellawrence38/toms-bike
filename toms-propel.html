@@ -20,12 +20,13 @@
    skipWatts : true keeps a figure out of the totals (it only applies some of the time)
    ============================================================ */
 const PRICES_CHECKED = '23 Dec 2026';
-const WATT_SPEED = '35 km/h';
+const WATT_SPEED = '30 km/h';
 const WATT_SOURCES = [
   ['Tyres', 'Bicycle Rolling Resistance', 'https://www.bicyclerollingresistance.com/road-bike-reviews/compare/continental-grand-prix-5000-2018-vs-continental-ultra-sport-iii-2020'],
   ['Chain', 'Velo', 'https://velo.outsideonline.com/road/road-racing/how-many-watts-does-a-dirty-chain-steal/'],
   ['Handlebar', 'ENVE and Saddleback', 'https://saddleback.co.uk/blogs/journal/aero-handlebars-how-much-difference-do-they-make'],
-  ['Clip-ons and socks', 'BikeRadar', 'https://www.bikeradar.com/features/tech/best-value-aero-upgrades'],
+  ['Aero socks', 'Rule 28 at Silverstone (paid for by the maker)', 'https://www.rule28.com/blogs/research-and-development/one-aero-sock-testing-vs-competitors'],
+  ['Clip-ons', 'BikeRadar', 'https://www.bikeradar.com/features/tech/best-value-aero-upgrades'],
   ['Wheels', 'Cyclingnews', 'https://www.cyclingnews.com/features/wind-tunnel-tested-which-road-wheels-are-the-fastest/'],
   ['Pulleys', 'Friction Facts', 'https://www.bikeradar.com/features/friction-facts-bigger-pulleys-really-are-more-efficient'],
   ['Bottle cages', 'Cyclingnews', 'https://www.cyclingnews.com/features/wind-tunnel-tested-where-should-you-carry-your-bottles/'],
@@ -45,13 +46,13 @@ const PARTS = [
     watts: 0, basis: 'No change', wattsNote: 'This one is about stopping.' },
   { id: 'chain', tier: 1, name: 'Chain', short: 'Chain', spec: 'Shimano CN-HG701-11', aud: 42.99, usd: null,
     why: 'It’s dry and squeaking. A worn chain also chews through a fresh cassette.', status: 'To buy',
-    watts: 4, basis: 'Estimate', wattsNote: 'At 250 W, a clean chain lost 5 to 7 W in the lab and a dirty one 8 to 13 W.' },
+    watts: 2.5, basis: 'Estimate', wattsNote: 'At 250 W, a clean chain lost 5 to 7 W and a dirty one 8 to 13 W. Scaled to 30 km/h.' },
   { id: 'cassette', tier: 1, name: 'Cassette', short: 'Cassette', spec: '11-25t', aud: null, usd: null, priceText: 'Matt’s garage',
     why: 'A new chain can skip on worn sprockets, so change both together.', status: 'Matt has one in his garage',
     watts: 0, basis: 'No change', wattsNote: 'It saves nothing by itself, but the new chain needs it.' },
   { id: 'bb', tier: 1, name: 'Bottom bracket', short: 'Bottom bracket', spec: 'Shimano SM-BB72-41B', aud: 55, usd: null,
     why: 'The crank turns on these bearings. Worn ones creak, drag and let it wobble.', status: 'To buy',
-    watts: 0.5, basis: 'Estimate', wattsNote: 'One lab found half a watt between a good and a poor bottom bracket.' },
+    watts: .3, basis: 'Estimate', wattsNote: 'One lab found half a watt between a good and a poor one. Scaled to 30 km/h.' },
   { id: 'tyres', tier: 1, name: 'Tyres and tubes', short: 'Tyres + tubes', spec: 'Continental Grand Sport Race 25 mm', aud: 100, usd: null,
     why: 'Old rubber hardens, cuts easily and loses grip. This is the safety buy.', status: 'To buy',
     watts: null, basis: 'No test found', wattsNote: 'No published test turned up for this tyre.' },
@@ -64,13 +65,13 @@ const PARTS = [
 
   { id: 'handlebar', tier: 2, name: 'Handlebar', short: 'Handlebar', spec: 'Vision TriMax Aero alloy', aud: null, usd: 85,
     why: 'An aero bar to suit an aero frame, and a clean start once the clip-ons go.', status: 'Priced in US dollars',
-    watts: 5, basis: 'Estimate', wattsNote: 'Tunnel tests of aero bars show 1 to 3 W at 30 km/h and 8 to 10 W at 40.' },
+    watts: 2, basis: 'Estimate', wattsNote: 'A tunnel test of an aero bar showed 1 to 3 W at 30 km/h.' },
   { id: 'clipons', tier: 2, name: 'Remove clip-on aero bars', short: 'Clip-ons off', spec: 'Tidy the cables while you’re there', aud: null, usd: null,
     why: 'Less clutter and less weight up front, with shorter, neater cable runs.', status: 'A job, not a part',
-    watts: -31, skipWatts: true, basis: 'Lab test', wattsNote: 'Clip-ons save about 31 W whenever Tom is down on them. Taking them off gives that up.' },
+    watts: -20, skipWatts: true, basis: 'Estimate', wattsNote: 'Clip-ons save about 20 W whenever Tom is down on them. Taking them off gives that up.' },
   { id: 'gp5000', tier: 2, name: 'Tyre step-up', short: 'Tyre step-up', spec: 'Continental GP5000 25 mm', aud: 50, usd: null, onTop: true,
     why: 'The nicer tyre. This is the extra you’d pay on top of the A$100 for Tier 1 tyres.', status: 'Extra on the Tier 1 tyres',
-    watts: 11, basis: 'Lab test', wattsNote: 'Two tyres against the Ultra Sport III, a cheaper training tyre.' },
+    watts: 9, basis: 'Lab test', wattsNote: 'Two tyres against the Ultra Sport III, a cheaper training tyre.' },
   { id: 'headset', tier: 2, name: 'Headset bearings', short: 'Headset', spec: null, aud: null, usd: null,
     why: 'Turn the bars with the front wheel up. If it feels notchy, change them.', status: 'Only if rough',
     watts: 0, basis: 'No change', wattsNote: 'This one is about steering.' },
@@ -83,10 +84,10 @@ const PARTS = [
 
   { id: 'wheels', tier: 3, name: 'Deep carbon rim-brake wheels', short: 'Carbon wheels', spec: null, aud: 620, usd: null,
     why: 'Deeper, faster, louder. Carbon rims need carbon-specific pads, so check before fitting the R55C4s.', status: 'Pure want',
-    watts: 3, basis: 'Estimate', wattsNote: 'Tom’s rims are already deep, so the gain is small. From shallow rims it’s about 10 W.' },
+    watts: 1.6, basis: 'Estimate', wattsNote: 'Tom’s rims are already deep, so the gain is small. From shallow rims it’s about 5 W.' },
   { id: 'carbonbar', tier: 3, name: 'Carbon aero handlebar', short: 'Carbon bar', spec: null, aud: 150, usd: null, replaces: 'handlebar',
     why: 'A one-piece carbon wing. Buy this or the Tier 2 alloy bar, not both.', status: 'Instead of the Tier 2 bar',
-    watts: 5, basis: 'Estimate', wattsNote: 'The same as the alloy aero bar. The shape saves the watts, not the carbon.' },
+    watts: 2, basis: 'Estimate', wattsNote: 'The same as the alloy aero bar. The shape saves the watts, not the carbon.' },
   { id: 'computer', tier: 3, name: 'Bike computer', short: 'Bike computer', spec: null, aud: 100, usd: null,
     why: 'Proof of how fast the other upgrades made it.', status: 'Pure want',
     watts: 0, basis: 'No change', wattsNote: 'It only measures the rest.' },
@@ -95,10 +96,10 @@ const PARTS = [
     watts: 0, basis: 'No change', wattsNote: 'Empty cages cost about half a watt in the tunnel, so there’s almost nothing to save.' },
   { id: 'pulleys', tier: 3, name: 'Oversized pulley wheels', short: 'Big pulleys', spec: null, aud: 80, usd: null,
     why: 'Bigger jockey wheels bend the chain less, so it runs with less friction.', status: 'Pure want',
-    watts: 1.8, basis: 'Lab test', wattsNote: 'A big-pulley system against a top-end standard one. A cheaper set may save less.' },
+    watts: 1.1, basis: 'Estimate', wattsNote: 'A big-pulley system saved 1.8 W at 250 W. Scaled to 30 km/h. A cheaper set may save less.' },
   { id: 'socks', tier: 3, name: 'Aero socks', short: 'Aero socks', spec: null, aud: 40, usd: null,
     why: 'Ribbed fabric to calm the air around Tom’s ankles. Tom’s ankles not included.', status: 'Pure want',
-    watts: .3, basis: 'Lab test', wattsNote: 'At 45 km/h, other socks ranged from 3 W slower to 6 W faster.' }
+    watts: 1.3, basis: 'Lab test', wattsNote: 'Two good pairs saved 1.1 and 1.6 W at 30 km/h. Some pairs save almost nothing.' }
 ];
 </script>
 <style>
@@ -265,6 +266,22 @@ h1,h2,.dela{font-family:Dela,Barlow,sans-serif;font-weight:400;line-height:1.05}
 [data-form=wide] #watts{left:auto;width:470px;border-left-width:5px}
 [data-form=side] #watts{left:auto;width:min(480px,62%);border-left-width:5px}
 #card .row{margin-top:5px}
+
+/* the build picker leads into the tiles: filled = bought, hollow = still to buy */
+#pick{display:grid;gap:6px}
+#build-why{font-weight:700;font-size:15px;line-height:1.2;text-align:center}
+.tier{overflow:hidden}
+#tiers .tier{padding-top:11px}#tiers .tier:not(.on){background:#fff;color:var(--ink)}
+.tier:not(.on)::before{content:"";position:absolute;left:0;right:0;top:0;height:6px}
+#tier-1::before{background:var(--t1)}#tier-2::before{background:var(--t2)}#tier-3::before{background:var(--t3)}
+.tier .tw{display:flex;align-items:center;gap:5px;white-space:nowrap}
+.tier .tw svg{width:13px;height:13px;flex:none;fill:none;stroke:currentColor;stroke-width:3.4}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+[data-form=wide] #pick{align-self:center}
+@media (max-width:379px){.tier .tw{gap:4px;font-size:13px}.tier .tw svg{width:11px;height:11px}}
+[data-form=side] .tier .tw{font-size:13px;gap:3px}[data-form=side] .tier .tw svg{width:11px;height:11px}
+#total p{line-height:22px}
+@media (max-width:379px){.aud{font-size:18px}}
 </style>
 </head>
 <body data-mode="film">
@@ -308,16 +325,18 @@ h1,h2,.dela{font-family:Dela,Barlow,sans-serif;font-weight:400;line-height:1.05}
   </div>
 
   <section id="panel" aria-label="Parts and costs">
-    <p id="hint"><span>Tap a part, or pick a tier</span></p>
+    <p id="hint"><span>Tap a part, or a box below</span></p>
+    <div id="pick">
     <div class="seg" role="group" aria-label="Build">
       <button data-build="stock" aria-pressed="false">Stock</button><button data-build="refreshed" aria-pressed="false">Refreshed</button><button data-build="final" aria-pressed="true">Final form</button>
     </div>
-    <div id="tiers" role="group" aria-label="Tiers"></div>
+      <p id="build-why" aria-live="polite"></p>
+    </div>
+    <div id="tiers" role="group" aria-label="What’s bought in this build"></div>
     <div id="total">
       <p class="b"><span id="build-name"></span><span class="sum"><span id="build-aud"></span> + <span id="build-usd"></span></span></p>
-      <p class="b"><small id="build-why"></small><small id="build-open"></small></p>
       <button id="btn-watts" class="b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L4 14h6l-1 9L20 9h-7z" fill="currentColor"/></svg><span id="build-watts"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button>
-      <p><small id="note"></small></p>
+      <p><small id="note"></small><small id="build-open" class="b"></small></p>
     </div>
     <article id="card" aria-live="polite" hidden>
       <div class="bar"><span id="card-tier"></span>
@@ -1475,7 +1494,7 @@ buildWorld($('#world'));
 $('#focus-lines').innerHTML = `<path d="${wedges(74, 400, 560, 1000, 1.5, 3)}"/>`;
 $('#void-lines').innerHTML = `<path d="${wedges(60, 170, 520, 1000, 1.1, 8)}" fill="#00d2ff"/><path d="${wedges(26, 260, 600, 1000, .8, 12)}" fill="#fff"/>`;
 [0, 1, 2, 3].forEach(k => { const c = ['#9d95b5', '#e5142c', '#ffae00', '#00c2ee'][k], [w, h, s] = dots(18, 30, 6.6, .3, c); $('#tone' + k).innerHTML = `<i style='background:${uri(w, h, s)} repeat-x;transform:scaleY(-1)'></i><i style='background:${uri(w, h, s)} repeat-x'></i>`; });
-$('#tiers').innerHTML = [1, 2, 3].map(k => { const s = sum(PARTS.filter(p => p.tier === k)); return `<button id="tier-${k}" class="tier" data-tier="${k}" aria-pressed="false"><b>${TIERS[k].short}</b><span class="cost"><span class="aud">${money(s.aud)}</span><span class="usd">${money(s.usd, 'US$')}</span></span><span class="unpriced">${openText(s.open)}</span><span class="tw">Saves ${watt(wattsOf(PARTS.filter(p => p.tier === k)))}</span></button>`; }).join('');
+$('#tiers').innerHTML = [1, 2, 3].map(k => `<button id="tier-${k}" class="tier" data-tier="${k}" aria-pressed="false"></button>`).join('');
 $('#note').textContent = `Prices checked ${PRICES_CHECKED}.`;
 
 /* ---------- Layout ---------- */
@@ -1685,12 +1704,24 @@ function applyExplore(now) {
   $('#hint').hidden = still;
   if (p) fillCard(p); else closeCard();
 }
+/* The tiles follow the build above them. A bought tier is filled in and counts only what is really on the bike,
+   so the tiles add up to the total. A tier still to buy is hollow and shows what it would add. */
+const TICK = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8.5l4 4L14 3.5"/></svg>', PLUS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 2v12M2 8h12"/></svg>';
+function tile(k, top) {
+  const on = k <= top, upTo = n => PARTS.filter(p => p.tier <= n), own = PARTS.filter(p => p.tier === k), mine = on ? kept(upTo(top)).filter(p => p.tier === k) : own;
+  const s = sum(mine), w = on ? wattsOf(mine) : wattsOf(upTo(k)) - wattsOf(upTo(k - 1));
+  return { on, s, w, html: `<b>${TIERS[k].short}</b><span class="cost"><span class="aud">${money(s.aud)}</span><span class="usd">${money(s.usd, 'US$')}</span></span><span class="unpriced">${openText(s.open)}</span><span class="tw">${on ? TICK : PLUS}${watt(w)} ${on ? 'saved' : 'more'}</span><span class="sr">${on ? 'Bought in this build' : 'Not bought in this build'}</span>` };
+}
 function totals() {
-  const build = st.build, list = PARTS.filter(q => q.tier <= BUILDS[build]), s = costOf(list), w = wattsOf(list);
+  const build = st.build, top = BUILDS[build], list = PARTS.filter(q => q.tier <= top), s = costOf(list), w = wattsOf(list);
+  $$('.tier').forEach((b, i) => {
+    const t = tile(i + 1, top), was = b.classList.contains('on'); b.innerHTML = t.html; b.classList.toggle('on', t.on);
+    if (t.on && !was && st.mode === 'explore' && b.animate && !reduceMotion.matches) b.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], { duration: 200, delay: i * 70, easing: 'cubic-bezier(.5,0,1,.6)', fill: 'backwards' });
+  });
   $('#build-watts').textContent = w ? `Saves about ${watt(w)} at ${WATT_SPEED}` : `What each part saves at ${WATT_SPEED}`;
   $('#build-aud').textContent = money(s.aud); $('#build-usd').textContent = money(s.usd, 'US$'); $('#build-open').textContent = list.length ? openText(s.open) : '\u00a0';
   $('#build-name').textContent = { stock: 'Stock build', refreshed: 'Refreshed build', final: 'Final form build' }[build];
-  $('#build-why').textContent = build === 'stock' ? 'Nothing bought yet' : build === 'refreshed' ? 'Includes the tyre step-up' : 'Skips the Tier 2 bar';
+  $('#build-why').textContent = { stock: 'Nothing bought yet', refreshed: 'Everything but the upgrades', final: 'The lot, minus the alloy bar' }[build];
 }
 function fillCard(p) {
   const c = $('#card'); c.hidden = false; c.dataset.tier = p.tier; document.body.classList.add('carded');
@@ -1710,7 +1741,7 @@ function buildWatts() {
   $('#watts-body').innerHTML = `<p class="wsum">Refreshed saves about <b>${watt(b2)}</b>. Final form saves about <b>${watt(b3)}</b>.</p><p>Only one handlebar counts towards each total.</p><div class="wlist">${rows.map(row).join('')}</div>` +
     `<h3>But the clip-ons come off</h3><div class="wlist lost">${lost.map(row).join('')}</div><p>That’s only while Tom would be down on them, so it isn’t in the totals. It’s still more than the ${watt(b3)} the whole final form saves.</p>` +
     `<h3>No watts to save</h3><p>${cap(names(p => p.watts === 0))}.</p><h3>No test found</h3><p>${cap(names(p => p.watts == null))}.</p>` +
-    `<h3>Where the figures come from</h3><p>Published tests, scaled to ${WATT_SPEED} so they can be added up. Treat them as a guide: Tom’s own bike hasn’t been tested.</p><ul>${WATT_SOURCES.map(([k, n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${k}: <span>${n}</span></a></li>`).join('')}</ul>`;
+    `<h3>Where the figures come from</h3><p>Published tests, scaled to ${WATT_SPEED} on the flat where they were run faster. That takes roughly 160 W, so drivetrain tests done at 250 W are scaled down to suit. Treat it all as a guide: Tom’s own bike hasn’t been tested.</p><ul>${WATT_SOURCES.map(([k, n, u]) => `<li><a href="${u}" target="_blank" rel="noopener">${k}: <span>${n}</span></a></li>`).join('')}</ul>`;
 }
 function openWatts(on) {
   if (on) { if (st.mode === 'film') finish(); endStory(); if (st.part) openPart(null); $('#watts-body').scrollTop = 0; }
@@ -1769,7 +1800,7 @@ let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(lay
 document.addEventListener('visibilitychange', () => { if (document.hidden) Sound.stopAll(); for (const k in loopOn) delete loopOn[k]; });
 reduceMotion.addEventListener?.('change', () => { if (reduceMotion.matches && st.mode === 'film') finish(); else if (st.mode === 'explore') applyExplore(true); });
 
-window.PROPEL = { PARTS, GEO, CUE, HIT, CHAIN, DRIVE, CHAIN3, DRIVE3, wattsOf, costOf, openWatts, state: st, duration: CUE.end, play, seek, skip: () => finish(), setBuild, showTier, openPart };
+window.PROPEL = { PARTS, tile, BUILDS, GEO, CUE, HIT, CHAIN, DRIVE, CHAIN3, DRIVE3, wattsOf, costOf, openWatts, state: st, duration: CUE.end, play, seek, skip: () => finish(), setBuild, showTier, openPart };
 const boot = () => { setMode('film'); totals(); buildWatts(); layout(); if (reduceMotion.matches) { finish(); } else play(0); requestAnimationFrame(tick); };
 (document.fonts?.ready || Promise.resolve()).then(boot, boot);
 }
