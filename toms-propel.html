@@ -101,6 +101,7 @@ h1,h2,.dela{font-family:Dela,Barlow,sans-serif;font-weight:400;line-height:1.05}
 #void,#white,#paper,#focus,.tone,.sfx,#title-final,#calls1,#calls2{opacity:0;visibility:hidden}
 .explore-ready #cam{transition:transform .42s cubic-bezier(.05,.7,.1,1)}
 .explore-ready #paper,.explore-ready .tone,.explore-ready #focus{transition:opacity .16s ease-out,visibility .16s}
+#lock{opacity:0;visibility:hidden;fill:none;stroke-linejoin:miter;pointer-events:none}
 .explore-ready .hl{transition:opacity .16s}
 [data-mode=explore] .hl[style*="opacity: 0.8"]{animation:pulse 1.5s ease-in-out infinite}
 [data-mode=explore] .hl.ping[style]{animation:ping 2.2s ease-out infinite}
@@ -1021,7 +1022,7 @@ function buildBike() {
       v('handlebar-stock', 'handlebar', 'stock', handlebar(S), [1110, 210]) + v('handlebar-t2', 'handlebar', 'refreshed', handlebar(T2), [1110, 210]) + v('carbonbar-t3', 'carbonbar', 'final', handlebar(T3), [1110, 210]) +
       v('tape-stock', 'tape', 'stock', tape(S), [1130, 230]) + v('tape-t1', 'tape', 'refreshed final', tape(T1), [1130, 230]) + G('levers', lever())) +
     G('final-fx', finalFx(), 'data-in="final"') + G('gleam', gleam(), 'data-in="refreshed final"') +
-    G('highlights', PARTS.map(p => hiliteG(p.id, p.tier)).join('')) + G('silhouette', silhouette()) + G('bursts', '');
+    G('highlights', PARTS.map(p => hiliteG(p.id, p.tier)).join('')) + G('lock', '<path/><path/><path/>') + G('silhouette', silhouette()) + G('bursts', '');
 }
 
 /* ---------- Dusk coast road. Each layer is one tile, drawn once, then only translated ---------- */
@@ -1494,7 +1495,7 @@ function play(from = 0) {
   clearTimeout(st.story); document.body.classList.remove('tiered'); st.tier = 0; st.part = null; closeCard(); $('#calls').innerHTML = ''; setMode('film'); clearInline(); st.playing = true; sfxAt = SOUNDS.findIndex(s => s[0] >= from); if (sfxAt < 0) sfxAt = SOUNDS.length; capKey = costKey = ''; render(from);
 }
 function seek(t) { st.playing = false; if (st.mode !== 'film') { document.body.classList.remove('tiered'); st.tier = 0; st.part = null; closeCard(); $('#calls').innerHTML = ''; setMode('film'); clearInline(); } render(Math.max(0, Math.min(CUE.end, t))); }
-function clearInline() { document.body.classList.remove('explore-ready'); tracks.forEach(k => { k.a = k.b = ''; k.vis = undefined; }); }
+function clearInline() { show($('#lock'), 0); document.body.classList.remove('explore-ready'); tracks.forEach(k => { k.a = k.b = ''; k.vis = undefined; }); }
 function finish(jump) {
   for (const k in loopOn) delete loopOn[k];
   clearTimeout(st.story); st.story = 0;
@@ -1528,6 +1529,19 @@ function partAt(x, y) {
 const camCSS = v => `translate(${(v.cx - v.ux * st.L.S * v.z).toFixed(2)}px,${(v.cy - v.uy * st.L.S * v.z).toFixed(2)}px) scale(${v.z.toFixed(4)})`;
 const show = (el, o) => { if (el) { el.style.opacity = o; el.style.visibility = +o ? 'visible' : 'hidden'; } };
 
+const LOCK_BOX = { pads: { x: 1018, y: 380, width: 52, height: 54 }, cables: { x: 1034, y: 196, width: 82, height: 128 } }; // the visible front ones
+/* lock-on brackets round the open part; the wheels and tyres need no pointing out */
+function lockOn(p, view) {
+  const g = $('#lock'), on = p && !['tyres', 'gp5000', 'wheels'].includes(p.id); show(g, on ? 1 : 0); if (!on) return;
+  const px = 1 / (view.z * st.L.S), b = LOCK_BOX[p.id] || $(`#hl-${p.id} path:last-child`).getBBox(), m = 12 * px;
+  const x0 = b.x - m, y0 = b.y - m, x1 = b.x + b.width + m, y1 = b.y + b.height + m, k = Math.min(22 * px, (x1 - x0) * .3, (y1 - y0) * .3);
+  const d = `M${x0} ${y0 + k}V${y0}H${x0 + k}M${x1 - k} ${y0}H${x1}V${y0 + k}M${x1} ${y1 - k}V${y1}H${x1 - k}M${x0 + k} ${y1}H${x0}V${y1 - k}`;
+  [[12, INK], [8, '#fff'], [4, `var(--t${p.tier})`]].forEach(([w, c], i) => { const e = g.children[i]; e.setAttribute('d', d); e.setAttribute('stroke-width', w * px); e.setAttribute('stroke', c); });
+  g.style.transformOrigin = `${(x0 + x1) / 2}px ${(y0 + y1) / 2}px`;
+  if (g.dataset.part !== p.id && g.animate && !reduceMotion.matches) g.animate([{ transform: 'scale(1.7)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 200, delay: 260, easing: 'cubic-bezier(.05,.7,.1,1)', fill: 'backwards' });
+  g.dataset.part = p.id;
+}
+
 function applyExplore(now) {
   const L = st.L, { build, tier, part } = st, still = !!(tier || part), p = part && byId(part), tone = p ? p.tier : tier;
   document.body.classList.toggle('explore-ready', !now); document.body.classList.toggle('tiered', !!tier && !part);
@@ -1553,7 +1567,7 @@ function applyExplore(now) {
     const plan = planCallouts(PARTS.filter(q => q.tier === tier).map(q => q.id), spots, L.exTier, BOX); v = { ux: plan.view.ux, uy: plan.view.uy, z: plan.view.s / L.S, cx: plan.view.cx, cy: plan.view.cy };
     drawCallouts($('#calls'), plan, 'button', i => ({ pads: 26, bb: 0, cassette: 0 })[i] ?? 0);
   }
-  st.view = v; $('#cam').style.transform = camCSS(v); $('#world').style.transform = camCSS(L.exploreRest);
+  st.view = v; lockOn(p, v); if (!part) delete $('#lock').dataset.part; if (part) show($('#gleam'), 0); $('#cam').style.transform = camCSS(v); $('#world').style.transform = camCSS(L.exploreRest);
   $('#bike').classList.toggle('live', !still && !reduceMotion.matches); document.body.classList.toggle('flapping', !still && build === 'stock' && !reduceMotion.matches);
   /* controls */
   $$('[data-build]').forEach(b => b.setAttribute('aria-pressed', b.dataset.build === build)); $$('.tier').forEach(b => b.setAttribute('aria-pressed', +b.dataset.tier === tier));
