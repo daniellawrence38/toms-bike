@@ -112,11 +112,11 @@ button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-
 [hidden]{display:none!important}
 h1,h2,.dela{font-family:Dela,Barlow,sans-serif;font-weight:400;line-height:1.05}
 
-#stage{position:fixed;inset:0;overflow:hidden;touch-action:manipulation}
+#stage{position:fixed;inset:0;overflow:hidden;overflow:clip;touch-action:manipulation}
 #scene,#shake{position:absolute;inset:0}
 .fill{position:absolute;inset:-24px}
 .fill>.fill{inset:0}
-#scene{overflow:hidden}
+#scene{overflow:hidden;overflow:clip}
 #world,#cam,#ride,#rattle{position:absolute;left:0;top:0;transform-origin:0 0}
 #world,#cam,#ride,#rattle,#shake,.layer{will-change:transform}
 #ride,#rattle{width:100%}
