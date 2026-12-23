@@ -47,7 +47,7 @@ export function makeRoad() {
 
   const plane = new T.Plane(), cp = new T.Vector4(), q = new T.Vector4(), inv = new T.Matrix4(), bias = new T.Matrix4().set(.5, 0, 0, .5, 0, .5, 0, .5, 0, 0, .5, .5, 0, 0, 0, 1);
   return {
-    group, feet, size(w, h) { rt.setSize(Math.max(4, Math.round(w)), Math.max(4, Math.round(h))); u.uTexel.value.set(1 / w, 1 / h); },
+    group, feet, shade: long, size(w, h) { rt.setSize(Math.max(4, Math.round(w)), Math.max(4, Math.round(h))); u.uTexel.value.set(1 / w, 1 / h); },
     /* draw the mirror picture. cam is level, so the camera under the road is the same one with its height turned over */
     mirror(R, scene, cam, d, speed) {
       u.uD.value = d % 1800; u.uV.value = clamp(speed / 14); mcam.copy(cam, false); mcam.position.y = -cam.position.y; mcam.updateMatrixWorld();

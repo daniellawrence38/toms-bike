@@ -1,12 +1,17 @@
 /* City Beach, Perth, at night: sky, sea, surf, sand, lamps, the groyne and its lookout tower, Fremantle's cranes on the horizon.
-   Everything is painted by code. update() only moves uniforms: nothing is drawn, allocated or uploaded while the film runs. */
-import { T, U, BEAT, LAMP_GAP, LAMP_Y, LAMP_Z, LAMP0, rng, mix, clamp, mod, dist, view } from './core.js';
+   Everything is painted by code. update() only moves uniforms: nothing is drawn, allocated or uploaded while the film runs.
+   The world is rigid. Near things slide past with the distance ridden; far things stand still about the bike. Nothing is ever placed by where the camera is. */
+import { T, U, LAMP_GAP, LAMP_Y, LAMP_Z, LAMP0, RAD, S, px, rng, mix, clamp, mod } from './core.js';
+import { shots } from './moves.js';
 
-const RAD = Math.PI / 180, smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
+const smooth = (a, b, v) => { v = clamp((v - a) / (b - a)); return v * v * (3 - 2 * v); };
 const MOON = [-1.6, 5.4], KEYDIR = new T.Vector3(.34, .42, .84).normalize(), MOONDIR = new T.Vector3(.05, .5, -.86).normalize();
+/* The near world repeats every LOOP metres and every SPAN seconds, so distance and time can run on for ever without losing precision and without a jump.
+   Every pattern below is rounded to fit a whole number of times: pm() textures per metre, wm() waves per metre, ps() textures per second, ws() waves per second */
+const LOOP = 1300, SPAN = 275.2, TAU = Math.PI * 2, pm = f => (Math.round(f * LOOP) / LOOP).toFixed(8), wm = f => (Math.round(f * LOOP / TAU) * TAU / LOOP).toFixed(8), ps = f => (Math.round(f * SPAN) / SPAN).toFixed(8), ws = f => (Math.round(f * SPAN / TAU) * TAU / SPAN).toFixed(8);
 
 /* ---------- uniforms shared by everything here ---------- */
-const G = { ...U, uNz: { value: null }, uD: { value: 0 }, uSlide: { value: 0 }, uSea: { value: -.7 }, uK: { value: 1 }, uL0: { value: 0 }, uCran: { value: new T.Vector4(1.52, .04, 1, 0) }, uRise: { value: new T.Vector2(1, 1) } };
+const G = { ...U, uNz: { value: null }, uD: { value: 0 }, uT: { value: 0 }, uSea: { value: -.7 }, uL0: { value: 0 }, uCran: { value: new T.Vector4() }, uRise: { value: new T.Vector2(1, 1) } };
 
 /* ---------- brushes ---------- */
 const cv = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
@@ -30,8 +35,8 @@ function noise() {
   const t = new T.DataTexture(D, n, n, T.RGBAFormat); t.wrapS = t.wrapT = T.RepeatWrapping; t.magFilter = T.LinearFilter; t.minFilter = T.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t;
 }
 
-/* long low cloud streaks. red = body, green = moonlit edge, blue = edge lit from under by the city. 180 degrees round by 20 up, starting north-west */
-const SKY0 = -45, SKYW = 180, SKYH = 20;
+/* long low cloud streaks. red = body, green = moonlit edge, blue = edge lit from under by the city. 192 degrees round by 20 up, starting in the north */
+const SKY0 = -66, SKYW = 192, SKYH = 20;
 function clouds(dab) {
   const W = 2048, H = 512, c = cv(W, H), x = c.getContext('2d'), R = rng(31); x.fillStyle = '#000'; x.fillRect(0, 0, W, H); x.scale(W / SKYW, H / SKYH); x.globalCompositeOperation = 'screen';
   const N = 30; for (let i = 0; i < N; i++) {
@@ -47,24 +52,27 @@ function clouds(dab) {
 
 /* ---------- shader words used everywhere ---------- */
 const GL = `
-uniform float uD,uSlide,uSea,uK,uL0,uTime,uLampI,uDim,uFlash; uniform sampler2D uNz;
+uniform float uD,uT,uSea,uL0,uLampI,uDim,uFlash; uniform sampler2D uNz;
 const vec3 WARM=vec3(1.,.60,.26);
 float hs(vec2 p){ vec3 q=fract(vec3(p.xyx)*.1031); q+=dot(q,q.yzx+33.33); return fract((q.x+q.y)*q.z); }
 float bearing(vec2 q){ q=normalize(q); return .785398+2.*atan((q.y-q.x)*.707107/(1.0001-(q.x+q.y)*.707107)); } // 0 = west, 90 degrees = south. No join anywhere the camera looks
-float grit(){ return (hs(gl_FragCoord.xy+floor(uTime*12.)*7.)-.5)*.018; }
+float grit(){ return (hs(gl_FragCoord.xy+floor(uT*12.)*7.)-.5)*.018; }
 float lampE(float x){ return mod(x+uD-${LAMP0.toFixed(2)}+${(LAMP_GAP / 2).toFixed(2)},${LAMP_GAP.toFixed(2)})-${(LAMP_GAP / 2).toFixed(2)}; }
 float lampPool(vec3 P){ float e=lampE(P.x), z=P.z+3.0; return exp(-e*e/4.6)*exp(-z*z/3.4)+.26*exp(-e*e/24.)*exp(-z*z/42.); }
+/* the shoreline: level with the bike the water is 15 m off; it curves in towards the road as it runs south to the groyne. A fixed shape about the bike. q = distance west before the curve */
+float coastZ(float x,float q){ float k=smoothstep(12.,150.,-x), a=max(q,-20.)+4.9, b=min(q+20.,0.); return q>-4.9?q:-4.9+a*mix(1.,.34,k)+b*mix(1.,.52,k); }
 vec3 skyLow(float b){ return mix(vec3(.075,.205,.215),vec3(.20,.225,.185),smoothstep(.9,1.75,b)); } // haze on the horizon, b = bearing from west to south, radians
 `;
-const mat = (o, vs, fs, extra) => new T.ShaderMaterial({ uniforms: { ...G, ...o }, vertexShader: vs, fragmentShader: GL + fs, ...extra });
+const GLV = GL.replace(/float grit[^\n]*\n/, ''); // the same words for the vertex half, less the one that needs a pixel
+const mat = (o, vs, fs, extra) => new T.ShaderMaterial({ uniforms: { ...G, ...o }, vertexShader: GLV + vs, fragmentShader: GL + fs, ...extra });
 
 /* ---------- sky ---------- */
 function sky(dab) {
-  const g = new T.SphereGeometry(3400, 40, 20), m = mat({ uC: { value: clouds(dab) } }, 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*vec4(position+vec3(cameraPosition.x,0.,cameraPosition.z),1.); }', `
+  const g = new T.SphereGeometry(3400, 40, 20), m = mat({ uC: { value: clouds(dab) } }, 'varying vec3 vD; void main(){ vD=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', `
     uniform sampler2D uC; varying vec3 vD;
     void main(){
       vec3 d=normalize(vD); float el=degrees(asin(d.y)), b=bearing(d.xz), az=degrees(b);
-      vec4 q=texture2D(uC,vec2((az+${(-SKY0).toFixed(1)})/${SKYW.toFixed(1)}+uTime*.00006,clamp(el/${SKYH.toFixed(1)},0.,1.))); float hi=smoothstep(20.,17.,el); q*=hi;
+      vec4 q=texture2D(uC,vec2((az+${(-SKY0).toFixed(1)})/${SKYW.toFixed(1)}+.004*sin(uT*${ws(.03)}),clamp(el/${SKYH.toFixed(1)},0.,1.))); float hi=smoothstep(20.,17.,el); q*=hi;
       vec4 n=texture2D(uNz,vec2(az*.021,el*.11)); q.rgb*=.72+.56*n.b;
       vec3 c=mix(vec3(.052,.178,.198),vec3(.030,.112,.134),smoothstep(1.,7.,el)); c=mix(c,vec3(.014,.052,.068),smoothstep(6.,17.,el));
       c=mix(c,skyLow(b),exp(-max(el,0.)/1.5)*.85);
@@ -81,53 +89,59 @@ function sky(dab) {
 
 /* ---------- open sea ---------- */
 function sea() {
-  const g = new T.PlaneGeometry(7000, 3600, 14, 14).rotateX(-Math.PI / 2).translate(0, 0, -1808), m = mat({}, 'uniform float uSea; varying vec3 vP; void main(){ vP=position+vec3(0.,uSea,0.); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }', `
+  const g = new T.PlaneGeometry(7000, 3600, 14, 14).rotateX(-Math.PI / 2).translate(0, 0, -1808), H = '1.7', o = new T.Mesh(g, mat({}, 'varying vec3 vP; void main(){ vP=position+vec3(0.,uSea,0.); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }', `
     varying vec3 vP;
-    /* one sheet of short level strokes, each row at its own distance so the rows slide past at their own speed */
-    vec2 dash(float b,float w,float h,float N,float t){ float r=sqrt(w)*N, i=floor(r), f=fract(r), wr=(i+.5)*(i+.5)/(N*N), cw=.005+.62*wr; float u=b/cw+uSlide*wr/(h*cw)+hs(vec2(i,N))*40., j=floor(u), a=hs(vec2(j,i+N)), k=hs(vec2(i,j+N*2.));
-      float x=abs(fract(u)-.5-(a-.5)*.4), s=smoothstep(.16+.34*k,.02,x)*smoothstep(0.,.35,f)*smoothstep(1.,.55,f); return vec2(s*(.5+.5*sin(t*(.7+a*2.1)+k*40.)),a); }
+    /* one sheet of short level strokes lying on the water, laid out about the bike: rows lie along the shore, each stroke points away from the bike, and the strokes of a row slide south together
+       by exactly the ground covered. c = how many fit in one LOOP */
+    vec2 stroke(float u,float f,float i,float c,float N){ u+=hs(vec2(i,N))*40.; float j=mod(floor(u),c), a=hs(vec2(j,i+N)), k=hs(vec2(i,j+N*2.)), x=abs(fract(u)-.5-(a-.5)*.4), s=smoothstep(.16+.34*k,.02,x)*smoothstep(0.,.35,f)*smoothstep(1.,.55,f);
+      return vec2(s*(.5+.5*sin(uT*floor((.7+a*2.1)*(N>70.?1.:1.3)*${(SPAN / TAU).toFixed(4)}+.5)*${(TAU / SPAN).toFixed(8)}+k*40.)),a); }
+    float cellW(float wr){ return .005+.62*wr; }
+    vec2 west(vec2 q,float N){ float r=sqrt(${H}/q.y)*N, i=floor(r), wr=(i+.5)*(i+.5)/(N*N), z=${H}/wr, c=max(1.,floor(${LOOP}./(cellW(wr)*z)+.5)); return stroke((q.x*z/q.y+uD)*c/${LOOP}.,fract(r),i,c,N); }
+    vec2 south(float b,float D,float N){ float r=sqrt(${H}/D)*N, i=floor(r), wr=(i+.5)*(i+.5)/(N*N), z=${H}/wr, cw=cellW(wr), c=max(1.,floor(${LOOP}.*.21/(cw*z)+.5)); return stroke(-b/cw+uD*c/${LOOP}.,fract(r),i,c,N); } // towards the south the shore runs away from us, so the strokes ring the bike and creep sideways at the speed the water there really has
+    float swell(vec2 q,float r,float i,float v){ float z=${H}*81./max(i*i,.5), c=max(1.,floor(${LOOP}.*1.7/z+.5)); return texture2D(uNz,vec2((q.x*z/q.y+uD)*c/${LOOP}.,v)).b; }
     void main(){
-      vec2 q=vP.xz-cameraPosition.xz; float D=length(q), h=max(.2,cameraPosition.y-uSea), w=h/D, b=bearing(q);
+      vec2 q=vP.xz-cameraPosition.xz, o=vec2(vP.x,-vP.z); float h=max(.2,cameraPosition.y-uSea), w=h/length(q), b=bearing(q), D=length(o), bo=bearing(vP.xz), W=${H}/D; // q, w, b: from the eye, for haze and shine. o, W, bo: from the bike, for where things are
       vec3 far=skyLow(b)*.62, c=mix(far,vec3(.030,.105,.122),smoothstep(0.,.012,w)); c=mix(c,vec3(.016,.066,.082),smoothstep(.01,.06,w));
-      float sw=texture2D(uNz,vec2(b*1.7+uSlide*w/h*.12,sqrt(w)*3.1-uTime*.012)).b; c*=.72+.62*smoothstep(.35,.7,sw); // slow swell in broad bands
-      float px=smoothstep(.0008,.006,w); vec2 a=dash(b,w,h,88.,uTime), e=dash(b+.013,w,h,57.,uTime*1.3+3.);
+      float so=smoothstep(1.08,1.31,bo), v=sqrt(W)*3.1-uT*${ps(.012)}, rr=sqrt(${H}/o.y)*9., tri=abs(mod(rr,2.)-1.), v2=sqrt(${H}/o.y)*3.1-uT*${ps(.012)}; // slow swell in broad bands
+      float sw=mix(mix(swell(o,rr,floor(rr*.5)*2.+1.,v2),swell(o,rr,floor(rr*.5+.5)*2.,v2),tri),texture2D(uNz,vec2(bo*1.7,v)).b,so); c*=.72+.62*smoothstep(.35,.7,sw);
+      float px=smoothstep(.0008,.006,w); vec2 a=vec2(0.,1.), e=a; if(so<1.){ a=west(o,88.); e=west(o,57.); a.x*=1.-so; e.x*=1.-so; } if(so>0.){ vec2 a2=south(bo,D,88.), e2=south(bo,D,57.); a2.x*=so; e2.x*=so; if(a2.x>a.x) a=a2; if(e2.x>e.x) e=e2; }
       c=mix(c,vec3(.010,.045,.058),a.x*step(.42,a.y)*.62*px); c+=vec3(.05,.125,.125)*(a.x*step(a.y,.30)+e.x*step(e.y,.34))*px;
       float mb=b-(${(MOON[0] * RAD).toFixed(4)}), pw=.016+w*1.15, gl=exp(-mb*mb/(pw*pw)), wide=exp(-mb*mb/(pw*pw*9.)); // the moon's path
       c+=vec3(.10,.20,.19)*wide*.55; c+=vec3(.74,.90,.82)*(gl*(.16+a.x*step(.28,a.y)*1.0+e.x*.8*step(.4,e.y))+wide*(e.x*step(.72,e.y)+a.x*step(.8,a.y))*.55)*mix(.5,1.,px)*mix(1.,.30,smoothstep(.022,.05,w));
-      float so=smoothstep(1.2,1.62,b), col=b*260., cc=hs(vec2(floor(col),3.)); // lights of the south coast, drawn down the water
-      c+=mix(vec3(1.,.66,.32),vec3(.82,.95,.90),step(.62,cc))*so*step(.45,cc)*smoothstep(.5,.15,abs(fract(col)-.5))*exp(-w/(.0022+.006*cc))*(.25+.6*a.x+.5*e.x)*.62;
+      float ci=smoothstep(1.2,1.62,b), col=b*260., cc=hs(vec2(floor(col),3.)); // lights of the south coast, drawn down the water
+      c+=mix(vec3(1.,.66,.32),vec3(.82,.95,.90),step(.62,cc))*ci*step(.45,cc)*smoothstep(.5,.15,abs(fract(col)-.5))*exp(-w/(.0022+.006*cc))*(.25+.6*a.x+.5*e.x)*.62;
       c*=mix(1.,.62,uDim*(1.-wide)); c+=grit(); gl_FragColor=vec4(c,1.);
-    }`);
-  const o = new T.Mesh(g, m); o.renderOrder = 20; o.frustumCulled = false; return o;
+    }`)); o.renderOrder = 20; o.frustumCulled = false; return o;
 }
 
-/* ---------- the shore, from the kerb out under the water. q = how far west each point was before the beach is squeezed (uK) ---------- */
-const SHORE = -20, PIN = -4.9;
+/* ---------- the shore, from the kerb out under the water. q = how far west each point was before the shoreline curves ---------- */
+const SHORE = -20;
 const nodes = (a, b, n, k) => Array.from({ length: n + 1 }, (_, i) => { const u = mix(-1, 1, i / n), s = Math.sinh(k * u) / Math.sinh(k); return s < 0 ? -s * a : s * b; }); // close together near the bike, far apart in the distance
-const SH = `attribute vec3 aQ; varying vec3 vP; varying float vQ; uniform float uD,uSea,uK;
-  float duneY(float x,float q){ float k=smoothstep(-3.72,-4.1,q)*smoothstep(-5.6,-4.4,q); return k*(.035+.03*sin(x*.9)+.02*sin(x*2.3+1.)); }`;
+const DUNE = `
+  float duneY(float x,float q){ float k=smoothstep(-3.72,-4.1,q)*smoothstep(-5.6,-4.4,q); return k*(.035+.03*sin(x*${wm(.9)})+.02*sin(x*${wm(2.3)}+1.)); }`;
+const SH = `attribute vec3 aQ; varying vec3 vP; varying float vQ;` + DUNE;
 function shore() {
-  const rows = [[-2.2, 0], [-2.2, .07], [-2.36, .07], [-3.74, .06], [-3.76, .0], [-4.1, .0], [-4.5, -.03], [-4.9, -.12], [-5.8, -.27], [-8, -.42], [-11, -.53], [-15, -.62], [-20, -.72], [-26, -1.1], [-34, -1.8]], X = nodes(-900, 60, 110, 5.2), p = [], q = [], ix = [];
+  const rows = [[-2.2, 0], [-2.2, .07], [-2.36, .07], [-3.74, .06], [-3.76, .0], [-4.1, .0], [-4.5, -.03], [-4.9, -.12], [-5.8, -.27], [-8, -.42], [-11, -.53], [-15, -.62], [-20, -.72], [-26, -1.1], [-34, -1.8]], X = [...nodes(-900, 900, 150, 5.4)].filter(x => x < 460), p = [], q = [], ix = [];
   for (const x of X) for (const [z, y] of rows) { p.push(x, y, z); q.push(z, 0, 0); } const n = rows.length; for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aQ', new T.Float32BufferAttribute(q, 3)); g.setIndex(ix);
-  const m = mat({}, SH + `void main(){ vec3 P=position; vQ=aQ.x; P.y+=duneY(P.x+uD,vQ); if(vQ<${PIN.toFixed(1)}) P.z=${PIN.toFixed(1)}+(vQ-(${PIN.toFixed(1)}))*uK; P.y*=1.; vP=P; gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`, `
+  const m = mat({}, SH + `void main(){ vec3 P=position; vQ=aQ.x; P.y+=duneY(P.x+uD,vQ); P.z=coastZ(P.x,vQ); vP=P; gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`, `
     varying vec3 vP; varying float vQ;
     void main(){
       float X=vP.x+uD, q=vQ, far=length(vP-cameraPosition), pool=lampPool(vP)*uLampI, b=bearing(vP.xz-cameraPosition.xz); vec2 p=vec2(X,q);
-      vec4 n1=texture2D(uNz,p*vec2(.13,.31)), n2=texture2D(uNz,p*vec2(.021,.09)+.3), n3=texture2D(uNz,p*vec2(.9,1.7)); vec3 c;
-      vec3 cool=vec3(.125,.180,.182), warm=vec3(1.,.655,.34)*(pool*.92+uFlash*exp(-X*0.-vP.x*vP.x/50.)*.55);
+      vec4 n1=texture2D(uNz,p*vec2(${pm(.13)},.31)), n2=texture2D(uNz,p*vec2(${pm(.021)},.09)+.3), n3=texture2D(uNz,p*vec2(${pm(.9)},1.7)); vec3 c;
+      vec3 cool=vec3(.125,.180,.182), warm=vec3(1.,.655,.34)*(pool*.92+uFlash*exp(-vP.x*vP.x/50.)*.55);
       if(q>-3.75){ // footpath
-        float j=smoothstep(.03,.0,abs(fract(X/1.6)-.5)*1.6)*smoothstep(60.,20.,far); vec3 al=vec3(.40,.45,.44)*(.78+.30*n1.b); if(q<-2.37) al*=.90+.2*(n3.a-.5); c=al*(cool*.72+warm*.80)*(1.-j*.5*step(q,-2.37));
+        float j=smoothstep(.03,.0,abs(fract(X*${pm(1 / 1.6)})-.5)*1.6)*smoothstep(60.,20.,far); vec3 al=vec3(.40,.45,.44)*(.78+.30*n1.b); if(q<-2.37) al*=.90+.2*(n3.a-.5); c=al*(cool*.72+warm*.80)*(1.-j*.5*step(q,-2.37));
         c+=q>-2.37?vec3(.03,.055,.053)+warm*.13:vec3(0.); }
       else {
         vec3 al=mix(vec3(.84,.75,.61),vec3(.94,.86,.74),n1.r)*(.80+.30*n1.b+.10*(n3.a-.5)); al*=mix(1.,.55,smoothstep(.45,.75,n2.r)*smoothstep(-6.5,-4.2,q)); // dune edge has scrub and shade in it
         c=al*(cool*vec3(1.28,1.14,1.14)*(1.25+1.15*smoothstep(-4.6,-9.,q))+warm);
         /* waves running up the sand */
-        float wb=(texture2D(uNz,vec2(X*.018,.11)).r-.5)*5.+(texture2D(uNz,vec2(X*.09,.63)).r-.5)*1.4, cyc=uTime/4.3+.22, ci=floor(cyc), k=fract(cyc), s=pow(sin(3.1416*pow(k,.55)),1.25);
+        float wb=(texture2D(uNz,vec2(X*${pm(.018)},.11)).r-.5)*5.+(texture2D(uNz,vec2(X*${pm(.09)},.63)).r-.5)*1.4, cyc=uT/4.3+.22, ci=mod(floor(cyc),64.), k=fract(cyc), s=pow(sin(3.1416*pow(k,.55)),1.25);
         wb+=(hs(vec2(ci,2.))-.5)*1.2*s; float f=${SHORE.toFixed(1)}-1.+6.6*s+wb*(.45+.55*s), wetTo=-14.6+wb*.75, fw=max(.06,fwidth(q)*.9);
         float wet=smoothstep(wetTo+1.1,wetTo-.5,q); vec3 sky=skyLow(b)*1.05+vec3(.02,.06,.06); c=mix(c,c*.42+sky*(.42+.20*n2.b),wet*.92);
         float in1=smoothstep(f+fw,f-fw,q), d=f-q; vec3 film=mix(sky*.75+vec3(.01,.05,.055),vec3(.035,.13,.145),smoothstep(0.,5.,d)); c=mix(c,film,in1*mix(.55,.9,smoothstep(0.,3.,d)));
-        float lace=texture2D(uNz,vec2(X*.10,(q-f*.6)*.16)).g, lace2=texture2D(uNz,vec2(X*.27+.4,(q-f*.8)*.36)).g, foam=in1*(smoothstep(.55+fw,.0,d)*1.0+smoothstep(.30,.75,lace*.7+lace2*.45)*exp(-d/3.4)*(1.15-k*.7));
+        float lace=texture2D(uNz,vec2(X*${pm(.10)},(q-f*.6)*.16)).g, lace2=texture2D(uNz,vec2(X*${pm(.27)}+.4,(q-f*.8)*.36)).g, foam=in1*(smoothstep(.55+fw,.0,d)*1.0+smoothstep(.30,.75,lace*.7+lace2*.45)*exp(-d/3.4)*(1.15-k*.7));
         float oldL=smoothstep(.16,.0,abs(q-(wetTo+.1)))*.22*smoothstep(.35,.7,lace2+.2);
         c=mix(c,vec3(.70,.83,.78)*(.78+.22*n1.b)+warm*.35,clamp(foam+oldL,0.,1.)*mix(.92,.5,uDim)); if(uDim>0.) c*=mix(1.,.20+.55*clamp(foam,0.,1.),uDim);
       }
@@ -139,30 +153,30 @@ function shore() {
 
 /* ---------- breakers: four swells at a time, rearing up, toppling into white water and dissolving up the beach ---------- */
 function surf() {
-  const N = 4, V = [0, .3, .55, .72, .8, .86, .93, 1], X = nodes(-900, 60, 120, 4.6), a = [], ix = [], nV = V.length;
+  const N = 4, V = [0, .3, .55, .72, .8, .86, .93, 1], X = nodes(-900, 260, 130, 4.6), a = [], ix = [], nV = V.length;
   for (let i = 0; i < N; i++) { const o = a.length / 3; for (const x of X) for (const v of V) a.push(x, v, i); for (let k = 0; k < nV - 1; k++) for (let j = 0; j < X.length - 1; j++) { const p = o + j * nV + k, q = p + nV; ix.push(p, p + 1, q, p + 1, q + 1, q); } }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(a, 3)); g.setIndex(ix);
-  const m = mat({}, `uniform float uD,uSea,uK,uTime; varying vec4 vS; varying vec3 vP;
+  const m = mat({}, `varying vec4 vS; varying vec3 vP;
     void main(){
-      float sw=uTime/4.3+.36, x=position.x, v=position.y, i=mod(position.z-floor(sw),64.), X=x+uD, fade=1./(1.+abs(x)*.006); // slot 0 is always the farthest swell, so they paint back to front
-      float p=(position.z+fract(sw))*.25; p=clamp(p+(.085*sin(X*.071+i*2.1)+.05*sin(X*.21+i*4.)+.022*sin(X*.53+i))*fade*sin(3.1416*p),0.,1.);
-      float bk=smoothstep(.40,.56,p), A=mix(.30,1.12,smoothstep(.05,.42,p))*mix(1.,.34,smoothstep(.46,.86,p))*smoothstep(0.,.10,p)*smoothstep(1.,.86,p)*(.80+.20*sin(X*.11+i*3.)*fade);
+      float sw=uT/4.3+.36, x=position.x, v=position.y, i=mod(position.z-floor(sw),64.), X=x+uD, fade=1./(1.+abs(x)*.006); // slot 0 is always the farthest swell, so they paint back to front
+      float p=(position.z+fract(sw))*.25; p=clamp(p+(.085*sin(X*${wm(.071)}+i*2.1)+.05*sin(X*${wm(.21)}+i*4.)+.022*sin(X*${wm(.53)}+i))*fade*sin(3.1416*p),0.,1.);
+      float bk=smoothstep(.40,.56,p), A=mix(.30,1.12,smoothstep(.05,.42,p))*mix(1.,.34,smoothstep(.46,.86,p))*smoothstep(0.,.10,p)*smoothstep(1.,.86,p)*(.80+.20*sin(X*${wm(.11)}+i*3.)*fade);
       float q=mix(-74.,-20.4,1.-pow(1.-p,1.25)), back=mix(5.,3.2,bk), front=mix(2.6,.75,smoothstep(.1,.42,p))+bk*1.5;
       float cr=v<.8?v/.8:1.-(v-.8)/.2, y=v<.8?cr*cr*(3.-2.*cr):pow(cr,mix(1.2,.62,bk)); // long back, steep face
       float z=q+(v<.8?-(1.-v/.8)*back:(v-.8)/.2*front+ (1.-bk)*smoothstep(.25,.42,p)*.55*sin(3.14*cr)*-1.);
-      z=${PIN.toFixed(1)}+(z-(${PIN.toFixed(1)}))*uK; float gr=mix(1.,.62,smoothstep(1.,.5,uK));
+      z=coastZ(x,z); float gr=mix(1.,.62,smoothstep(12.,150.,-x));
       vS=vec4(X,v,p,q+(v-.8)*3.); vP=vec3(x,uSea+A*y*gr+.015,z); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.);
     }`, `varying vec4 vS; varying vec3 vP;
     void main(){
-      float X=vS.x, v=vS.y, p=vS.z, far=length(vP-cameraPosition), b=bearing(vP.xz-cameraPosition.xz), bk=smoothstep(.40,.54,p+(texture2D(uNz,vec2(X*.013,.4)).r-.5)*.10), face=smoothstep(.80,.84,v), up=v<.8?v/.8:1.-(v-.8)/.2;
-      vec2 fp=vec2(X*.21,v*.62-uTime*.07+p*1.3); float en=smoothstep(.55,.95,abs(vP.x-cameraPosition.x)/far); vec2 fq=vec2(X*.035,fp.y*1.5); float n=mix(texture2D(uNz,fp).r,texture2D(uNz,fq).r,en), n0=mix(texture2D(uNz,fp+vec2(.012,.045)).r,texture2D(uNz,fq+vec2(.0,.06)).r,en), fine=mix(texture2D(uNz,fp*2.7+.2).r,texture2D(uNz,fq*2.+.2).r,en), l=texture2D(uNz,vec2(X*.13+p,v*1.1-uTime*.05)).g, br=texture2D(uNz,vec2(X*.05,v*1.3+p*2.)).b;
+      float X=vS.x, v=vS.y, p=vS.z, far=length(vP-cameraPosition), b=bearing(vP.xz-cameraPosition.xz), bk=smoothstep(.40,.54,p+(texture2D(uNz,vec2(X*${pm(.013)},.4)).r-.5)*.10), face=smoothstep(.80,.84,v), up=v<.8?v/.8:1.-(v-.8)/.2;
+      vec2 fp=vec2(X*${pm(.21)},v*.62-uT*${ps(.07)}+p*1.3); float en=smoothstep(.55,.95,abs(vP.x)/length(vP)); vec2 fq=vec2(X*${pm(.035)},fp.y*1.5); float n=mix(texture2D(uNz,fp).r,texture2D(uNz,fq).r,en), n0=mix(texture2D(uNz,fp+vec2(.012,.045)).r,texture2D(uNz,fq+vec2(.0,.06)).r,en), fine=mix(texture2D(uNz,vec2(X*${pm(.567)},fp.y*2.7)+.2).r,texture2D(uNz,fq*2.+.2).r,en), l=texture2D(uNz,vec2(X*${pm(.13)}+p,v*1.1-uT*${ps(.05)})).g, br=texture2D(uNz,vec2(X*${pm(.05)},v*1.3+p*2.)).b;
       float puff=clamp(.5+(n-n0)*2.6+(fine-.5)*.35,0.,1.); // light from above on each billow
       vec3 c=mix(vec3(.008,.046,.058),vec3(.045,.205,.205),face*up*up*(.55+.6*br)); c+=vec3(.06,.20,.18)*face*smoothstep(.62,1.,up)*(1.-bk); c=mix(c,skyLow(b)*.55+.01,(1.-face)*.45*up);
       float thin=.055+.10*n*n, lip=smoothstep(thin,.0,abs(v-.808))*smoothstep(.16,.36,p), roll=face*bk*smoothstep(.40,.62,up*.62+n*.52+fine*.16+.10*(1.-p)), back=(1.-face)*bk*smoothstep(.50,.86,l*.60+n*.45+up*.44-.12-smoothstep(.55,1.,p)*.25);
       float foam=clamp(max(lip*(.6+.6*fine),max(roll,back*.85)),0.,1.);
       float mg=exp(-pow((b-(${(MOON[0] * RAD).toFixed(4)}))/.10,2.)), lit=clamp(puff*.75+up*.42-.12,0.,1.); vec3 white=mix(vec3(.13,.29,.31),vec3(.46,.64,.62),smoothstep(.12,.48,lit)); white=mix(white,vec3(.84,.95,.90),smoothstep(.42,.86,lit)); white*=1.+.12*mg; white+=WARM*.05*uLampI+WARM*uFlash*.10;
       c=mix(c,white,foam); float edge=smoothstep(0.,.35,v)*smoothstep(1.,.93,v+.10*(n-.4)), a=mix(edge*(face>.5?1.:up)*smoothstep(.02,.2,p)*(1.-smoothstep(.62,.9,p)),1.,foam)*smoothstep(0.,.08,v)*smoothstep(1.,.97,v)*smoothstep(1.,.88,p);
-      c*=mix(1.,mix(.20,.46,foam),uDim); c+=grit(); gl_FragColor=vec4(c,a*smoothstep(900.,500.,far));
+      c*=mix(1.,mix(.20,.46,foam),uDim); c+=grit(); gl_FragColor=vec4(c,a*smoothstep(900.,500.,far)*smoothstep(255.,170.,vP.x));
     }`, { transparent: true, depthWrite: false, side: T.DoubleSide });
   const o = new T.Mesh(g, m); o.renderOrder = -30; o.frustumCulled = false; return o;
 }
@@ -236,20 +250,14 @@ const heroMat = rock => mat({ uKey: { value: KEYDIR }, uMn: { value: MOONDIR }, 
     c=mix(c,vC.rgb,vC.a); c*=mix(1.,mix(.16,.8,vC.a),uDim); c+=grit(); gl_FragColor=vec4(c,1.);
   }`, { side: T.DoubleSide });
 
-/* Where the tower stands. Side on it is really out there, 36 m off, and slides past at its true speed. As the camera swings ahead, it is eased onto a mark
-   to the right of the bike and pushed back towards the horizon, keeping its size in the picture. */
-const HERO = { x: 38.6, z: -29.6 }, FRONT = [.0532, .129]; // FRONT = angle right of centre in the last shot, tall and wide screens: both fall between two lamp posts
-function setHero(o, { d, cam, az, cab }) {
-  const e = cam.projectionMatrix.elements, P0 = e[0], P5 = e[5], hz = -e[9], sky = (1 - hz) / P5, cx = cam.position.x, cz = cam.position.z, a = az * RAD;
-  const qx = HERO.x - d - cx, qz = HERO.z - cz, true_ = a - Math.atan2(-qx, -qz), D0 = Math.hypot(qx, qz), w = smooth(30, 54, az), f = smooth(56, 88, az);
-  const bike = .215 / 6.4 * P0, om = mix(true_, Math.min(mix(Math.atan(Math.min(.665, bike + .44) / P0), FRONT[0] + (FRONT[1] - FRONT[0]) * smooth(.9, 1.5, P5 / P0), f), Math.atan(.72 / P0)), w), D = Math.exp(mix(Math.log(D0), Math.log(360), f));
-  const tall = mix(Math.min(.137, sky * .80), Math.min(mix(.76, .80, smooth(.9, 1.5, P5 / P0)) / P5, sky * .82), smooth(8, 60, az)), s = tall * D / 114, b = a - om; // 114 = water to roof
-  o.position.set(cx - Math.sin(b) * D, G.uSea.value, cz - Math.cos(b) * D); o.scale.setScalar(s);
-  /* local +x (out to sea) runs to the right of the picture, turned a little away side on and a little towards us front on */
-  o.rotation.y = a + mix(.62, -.16, smooth(10, 86, az)); cab.set(o.position.x, o.position.y + 104 * s, o.position.z, s);
+/* Where the tower stands: due south but for a few degrees, 360 m off, for good. Seen front on it is just right of the bike, in the gap between two lamp posts. Only the shape of the
+   screen changes it, so that it is about a third of the picture tall on phones and wide screens alike. The frame is the one the film ends on */
+export function farPlaces(aspect) {
+  const tall = aspect < 1, f = shots({ x: 0, y: 0, w: aspect * .96, h: tall ? .77 : .70 }, tall).front, V = S / f.s / 2 / 6.4, b0 = 89.4 * RAD, cx = px(f.ux) + 6.4, hero = b0 - (tall ? .0595 : .140), port = b0 - (tall ? .036 : .070), D = 360, P = 2200, high = V * (tall ? .74 : .80), h = V * (tall ? .172 : .125) * P, wide = clamp((aspect - .7) / 1.4);
+  return { x: cx - Math.sin(hero) * D, z: -Math.cos(hero) * D, s: high * D / 114, turn: b0 - .16, port: [cx - Math.sin(port) * P, -Math.cos(port) * P, h * 836 / 420 * (tall ? .82 : 1.15), h], rise: [mix(.92, 1.35, wide), mix(1.1, 2.6, wide)] }; // 114 = water to roof
 }
 /* ---------- the promenade: lamps, pine fence, dune grass. All instanced; x wraps round so a short run of each never ends ---------- */
-const PROM = `attribute vec4 aC; attribute vec4 aI; varying vec3 vP,vN; varying vec4 vC; uniform float uD,uL0,uTime,uK;`;
+const PROM = `attribute vec4 aC; attribute vec4 aI; varying vec3 vP,vN; varying vec4 vC;`;
 const promFS = `varying vec3 vP,vN; varying vec4 vC;
   void main(){ vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(!gl_FrontFacing) N=-N; float nv=clamp(dot(N,V),0.,1.), e=lampE(vP.x), far=length(vP-cameraPosition);
     vec3 L=normalize(vec3(-e,3.1-vP.y,${(LAMP_Z + .5).toFixed(2)}-vP.z)); float near=exp(-e*e/9.)+.16; vec3 warm=vec3(1.,.66,.36)*near*(.30+.70*max(0.,dot(N,L)))*uLampI+uFlash*vec3(1.,.7,.4)*exp(-vP.x*vP.x/30.)*(.3+.6*max(0.,N.z));
@@ -265,30 +273,30 @@ function lamps() {
 }
 const FZ = -5.0;
 function fence() {
-  const B = new Build(), pine = hx('#a88a5e'), cap = hx('#cdb07e'), wire = hx('#8a9a98'), gap = 2.3, n = 52; B.ring(0, 0, -.5, .05, .47, .046, 7, hx('#6f5a3c'), { kt: pine, round: true }); B.ring(0, 0, .47, .046, .485, .03, 7, cap); B.ring(0, 0, .485, .03, .485, .001, 7, cap);
+  const B = new Build(), pine = hx('#a88a5e'), cap = hx('#cdb07e'), wire = hx('#8a9a98'), gap = LOOP / 560, n = 56; B.ring(0, 0, -.5, .05, .47, .046, 7, hx('#6f5a3c'), { kt: pine, round: true }); B.ring(0, 0, .47, .046, .485, .03, 7, cap); B.ring(0, 0, .485, .03, .485, .001, 7, cap);
   for (const [y, s] of [[.40, .035], [.22, .05]]) { const p = [0, .25, .5, .75, 1].map(u => [u * gap, y - s * 4 * u * (1 - u), .05]); for (let i = 0; i < 4; i++) B.bar(p[i], p[i + 1], .0065, wire, { n: 3 }); }
-  const R = rng(5), o = new T.Mesh(many(B.geo(), Array.from({ length: n }, (_, i) => [i * gap, (R() - .5) * .07, (R() - .5) * .10, 0])), mat({}, PROM + `void main(){ float L=${(gap * n).toFixed(2)}; vC=aC; vN=normal; vec3 p=position; p.x+=mod(aI.x-uD+L-22.,L)-L+22.; p.x+=aI.z*max(0.,p.y)*step(abs(position.x),.2); p.y+=-.12+aI.y; p.z+=${FZ.toFixed(2)}; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, promFS, { side: T.DoubleSide })); o.frustumCulled = false; return o;
+  const R = rng(5), o = new T.Mesh(many(B.geo(), Array.from({ length: n }, (_, i) => [i * gap, (R() - .5) * .07, (R() - .5) * .10, 0])), mat({}, PROM + `void main(){ float L=${(gap * n).toFixed(4)}; vC=aC; vN=normal; vec3 p=position; p.x+=mod(aI.x-uD+L-22.,L)-L+22.; p.x+=aI.z*max(0.,p.y)*step(abs(position.x),.2); p.y+=-.12+aI.y; p.z+=${FZ.toFixed(2)}; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, promFS, { side: T.DoubleSide })); o.frustumCulled = false; return o;
 }
 function grass() { // coastal tussocks: a fan of curved blades each
   const B = new Build(), R = rng(12), lo = hx('#23392e'), md = hx('#5d7350'), hi = hx('#c2bd86'); for (let i = 0; i < 10; i++) { const a = R() * 6.283, l = .5 + R() * .5, b = .22 + R() * .5, w = .013 + R() * .008, dx = Math.cos(a), dz = Math.sin(a), sx = -dz * w, sz = dx * w, P = u => [dx * b * u * u + dx * .05, l * (u - .32 * b * u * u), dz * b * u * u + dz * .05], p0 = P(0), p1 = P(.45), p2 = P(.78), p3 = P(1), nn = [0, .8, .6];
     const o = (p, k, s) => [p[0] + sx * k * s, p[1], p[2] + sz * k * s]; B.quad(o(p0, 1, -1), o(p0, 1, 1), o(p1, 1, 1), o(p1, 1, -1), lo, 0, nn, md); B.quad(o(p1, 1, -1), o(p1, 1, 1), o(p2, .7, 1), o(p2, .7, -1), md, 0, nn, hi); B.tri(o(p2, .7, -1), o(p2, .7, 1), p3, hi, 0, nn); }
-  const n = 275, L = 118, list = Array.from({ length: n }, (_, i) => { const back = i % 3 === 0; return [(i + R() * .9) / n * L, back ? -5.4 - R() * 1.6 : -4.05 - R() * .75, (back ? .30 : .22) + R() * R() * .30, R() * 6.28]; });
-  const o = new T.Mesh(many(B.geo(), list), mat({}, SH.replace('attribute vec3 aQ; varying vec3 vP; varying float vQ; uniform float uD,uSea,uK;', PROM) + `void main(){ float L=${L.toFixed(1)}; vC=aC; vN=normal; float s=aI.z, a=aI.w; vec3 p=vec3(position.x*cos(a)-position.z*sin(a),position.y,position.x*sin(a)+position.z*cos(a))*s*1.55; float X=mod(aI.x-uD+L-22.,L)-L+22.;
-    p.x+=(.05+.05*sin(uTime*2.1+aI.x*1.7)+.03*sin(uTime*5.3+aI.x*4.))*position.y*position.y; p.x+=X; p.y+=(aI.y>-5.?duneY(X+uD,aI.y)-.03:mix(-.13,-.30,smoothstep(-5.,-6.4,aI.y)))-.02; p.z+=aI.y; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, promFS, { side: T.DoubleSide })); o.frustumCulled = false; return o;
+  const n = 303, L = 130, list = Array.from({ length: n }, (_, i) => { const back = i % 3 === 0; return [(i + R() * .9) / n * L, back ? -5.4 - R() * 1.6 : -4.05 - R() * .75, (back ? .30 : .22) + R() * R() * .30, R() * 6.28]; });
+  const o = new T.Mesh(many(B.geo(), list), mat({}, PROM + DUNE + `void main(){ float L=${L.toFixed(1)}; vC=aC; vN=normal; float s=aI.z, a=aI.w; vec3 p=vec3(position.x*cos(a)-position.z*sin(a),position.y,position.x*sin(a)+position.z*cos(a))*s*1.55; float X=mod(aI.x-uD+L-22.,L)-L+22.;
+    p.x+=(.05+.05*sin(uT*${ws(2.1)}+aI.x*1.7)+.03*sin(uT*${ws(5.3)}+aI.x*4.))*position.y*position.y; p.x+=X; p.y+=(aI.y>-5.?duneY(X+uD,aI.y)-.03:mix(-.13,-.30,smoothstep(-5.,-6.4,aI.y)))-.02; p.z+=aI.y; vP=p; gl_Position=projectionMatrix*viewMatrix*vec4(p,1.); }`, promFS, { side: T.DoubleSide })); o.frustumCulled = false; return o;
 }
 
 /* ---------- every small light and glow in one draw ----------
    a = x, y, z, size (m). c = colour, k: 0 fixed far light, 1 street lamp (x = its number), 2 star, 3 on the groyne (placed by uniforms) */
 function lights() {
   const a = [], c = [], R = rng(44), add = (x, y, z, s, col, m, k) => { a.push([x, y, z, s]); c.push([...hx(col, m), k]); }, dir = (b, e, D) => [-Math.sin(b * RAD) * D, Math.tan(e * RAD) * D, -Math.cos(b * RAD) * D];
-  for (let i = 0; i < 230; i++) { const b = -40 + R() * 175, e = 5 + 15 * Math.sqrt(R()); if (Math.hypot(b - MOON[0], e - MOON[1]) < 4.5) continue; add(...dir(b, e, 3000), mix(2.1, 6.2, R() ** 4), R() < .25 ? '#ffe2ae' : '#d6f2ee', mix(.35, 1.05, R()), 2); }
+  for (let i = 0; i < 250; i++) { const b = -64 + R() * 188, e = 5 + 15 * Math.sqrt(R()); if (Math.hypot(b - MOON[0], e - MOON[1]) < 4.5) continue; add(...dir(b, e, 3000), mix(2.1, 6.2, R() ** 4), R() < .25 ? '#ffe2ae' : '#d6f2ee', mix(.35, 1.05, R()), 2); }
   for (const [b, w] of SHIPS) for (let i = 0; i < 9; i++) { const u = i / 8 - .5, top = i === 1 || i === 7; add(...dir(b + u * w, top ? .30 : .075 + .05 * (i < 3), 2400), top ? 11 : 7.5, i % 4 === 1 ? '#fff0cf' : '#ffc878', top ? 1.1 : .8, 0); }
   for (let i = 0; i < LAMPS; i++) { const y = LAMP_Y - .13, z = LAMP_Z; add(i, y, z, .27, '#fff3da', 1.2, 1); add(i, y, z, .92, '#ff9a3c', .55, 1); add(i, y - .05, z, 2.9, '#ff7a1a', .115, 1); }
   add(0, 0, 0, 26, '#ffb45c', .34, 3); add(0, 0, 0, 7, '#ffe2ae', .55, 3);
   const g = new T.InstancedBufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); g.setIndex([0, 1, 2, 0, 2, 3]); g.setAttribute('aP', new T.InstancedBufferAttribute(new Float32Array(a.flat()), 4)); g.setAttribute('aC', new T.InstancedBufferAttribute(new Float32Array(c.flat()), 4)); g.instanceCount = a.length;
-  const m = mat({ uCab: { value: new T.Vector4() } }, `attribute vec4 aP,aC; uniform vec4 uCab; uniform float uL0,uLampI,uDim,uTime; varying vec2 vU; varying vec3 vC;
+  const m = mat({ uCab: { value: new T.Vector4() } }, `attribute vec4 aP,aC; uniform vec4 uCab; varying vec2 vU; varying vec3 vC;
     void main(){ vU=position.xy; vec3 p=aP.xyz; float s=aP.w, k=aC.w; vec3 c=aC.rgb; vec2 e=vec2(1.);
-      if(k<.5){ c*=.86+.14*sin(uTime*3.+aP.x); } else if(k<1.5){ p.x=uL0-aP.x*${LAMP_GAP.toFixed(1)}; c*=uLampI; float far=length(p-cameraPosition); c*=s>.5?mix(1.,.22,smoothstep(30.,150.,far)):mix(1.,.55,smoothstep(120.,330.,far)); s*=1.+(s<.5?far*.0022:0.); e=vec2(1.42,.90); } else if(k<2.5){ c*=(.75+.25*sin(uTime*2.3+aP.x*.7))*mix(1.,.8,uDim); } else { p=uCab.xyz; s*=uCab.w; c*=mix(1.,.55,uDim); }
+      if(k<.5){ c*=.86+.14*sin(uT*${ws(3)}+aP.x); } else if(k<1.5){ p.x=uL0-aP.x*${LAMP_GAP.toFixed(1)}; c*=uLampI; float far=length(p-cameraPosition); c*=s>.5?mix(1.,.22,smoothstep(30.,150.,far)):mix(1.,.55,smoothstep(120.,330.,far)); s*=1.+(s<.5?far*.0022:0.); e=vec2(1.42,.90); } else if(k<2.5){ c*=(.75+.25*sin(uT*${ws(2.3)}+aP.x*.7))*mix(1.,.8,uDim); } else { p=uCab.xyz; s*=uCab.w; c*=mix(1.,.55,uDim); }
       vC=c; vec4 v=viewMatrix*vec4(p,1.); if(k>.5&&k<1.5) v.z+=.12; v.xy+=position.xy*s*e; gl_Position=projectionMatrix*v; }`, `varying vec2 vU; varying vec3 vC;
     void main(){ float r=length(vU); if(r>1.) discard; float f=.5+.5*cos(3.1416*r); gl_FragColor=vec4(vC*(f*f*f*.65+f*f*.35)+(hs(gl_FragCoord.xy)-.5)*.010*f,1.); }`, { transparent: true, depthWrite: false, blending: T.AdditiveBlending });
   const o = new T.Mesh(g, m); o.frustumCulled = false; o.renderOrder = 1; o.cab = m.uniforms.uCab.value; return o;
@@ -328,25 +336,29 @@ function farPaint(dab) {
   return tex(c);
 }
 function cards(map) {
-  const p = [], a = [], uv = [], ix = [], quad = (b, w, y0, y1, D, r, kind) => { // b, w = bearing and width in degrees; y in degrees up. kind 1 = the port, whose bearing and size come from uCran
+  const p = [], a = [], uv = [], ix = [], quad = (b, w, y0, y1, D, r, kind) => { // b, w = bearing and width in degrees; y in degrees up. kind 1 = the port, whose place and size come from uCran
     const o = p.length / 3; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { p.push(b + (i - .5) * w, j ? y1 : y0, D); a.push(kind, i - .5, j); uv.push((r[0] + (i ? r[2] : 0)) / AT[0], 1 - (r[1] + (j ? 0 : r[3])) / AT[1]); } ix.push(o, o + 1, o + 2, o, o + 2, o + 3); };
   /* bearing grows leftwards in the picture, so widths are negative to keep the paintings the right way round */
   for (const [b, w] of SHIPS) quad(b, -w * 1.12, -.03, .44 * w / 1.7, 2300, [1040, 20, 400, 96], 0);
   quad(107.0, -34, -.02, 2.1, 2600, [0, 500, 2048, 142], 0); quad(0, 0, 0, 0, 2200, [0, 12, 836, 420], 1);
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aA', new T.Float32BufferAttribute(a, 3)); g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); g.setIndex(ix);
-  const o = new T.Mesh(g, mat({ uMap: { value: map } }, `attribute vec3 aA; varying vec2 vU; uniform vec4 uCran; void main(){ vU=uv; float b=radians(position.x), y=radians(position.y), D=position.z; if(aA.x>.5){ b=uCran.x-aA.y*uCran.z; y=(aA.z*1.0-.004)*uCran.y; } vec3 P=vec3(cameraPosition.x-sin(b)*D,cameraPosition.y+y*D,cameraPosition.z-cos(b)*D); P.y=abs(cameraPosition.y)+y*D; gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`, `
+  const o = new T.Mesh(g, mat({ uMap: { value: map } }, `attribute vec3 aA; varying vec2 vU; uniform vec4 uCran; void main(){ vU=uv; float b=radians(position.x), D=position.z; vec3 P=vec3(-sin(b)*D,.6+radians(position.y)*D,-cos(b)*D); if(aA.x>.5){ vec2 n=normalize(uCran.xy); P=vec3(uCran.x+n.y*aA.y*uCran.z,-.7+(aA.z-.004)*uCran.w,uCran.y-n.x*aA.y*uCran.z); } gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`, `
     uniform sampler2D uMap; varying vec2 vU; void main(){ vec4 q=texture2D(uMap,vU); float l=max(q.r,q.g); q.rgb*=mix(1.,.35+.65*smoothstep(.35,.75,l),uDim); gl_FragColor=q; }`, { transparent: true, premultipliedAlpha: true, depthWrite: false, side: T.DoubleSide })); o.renderOrder = -90; o.frustumCulled = false; return o;
 }
 /* the land side, only in the picture once the camera is nearly ahead: ground, the rise, bushes along the verge */
 function land(map) {
-  const g = new T.Group(), rows = [[9, 0], [9.05, .1], [10, .22], [13, .6], [20, 1.1], [40, 1.8], [90, 2.4], [240, 3]], X = nodes(-900, 30, 60, 4.4), p = [], ix = []; for (const x of X) for (const [z, y] of rows) p.push(x, y * (1 + .25 * Math.sin(x * .23 + z)), z); const n = rows.length; for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; ix.push(a, a + 1, b, a + 1, b + 1, b); }
+  const g = new T.Group(), rows = [[9, 0], [9.05, .1], [10, .22], [13, .6], [20, 1.1], [40, 1.8], [90, 2.4], [240, 3]], X = nodes(-900, 40, 60, 4.4), p = [], ix = []; for (const x of X) for (const [z, y] of rows) p.push(x, y, z); const n = rows.length; for (let i = 0; i < X.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + n; ix.push(a, a + 1, b, a + 1, b + 1, b); }
   p.push(-428, -.03, -4, -428, -.03, 14, -1400, -.03, -4, -1400, -.03, 14); const o = X.length * n; ix.push(o, o + 1, o + 2, o + 1, o + 3, o + 2); // what the road runs away into
   const G1 = new T.BufferGeometry(); G1.setAttribute('position', new T.Float32BufferAttribute(p, 3)); G1.setIndex(ix);
-  const m = new T.Mesh(G1, mat({}, 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', `varying vec3 vP; void main(){ vec2 q=vec2(vP.x+uD,vP.z); float far=length(vP-cameraPosition); vec4 n=texture2D(uNz,q*vec2(.05,.06)), k=mix(texture2D(uNz,q*vec2(.31,.22)),vec4(.5),smoothstep(12.,60.,far)); float e=lampE(vP.x); vec3 c=mix(vec3(.010,.036,.038),vec3(.050,.098,.085),smoothstep(.42,.75,n.r*.6+k.b*.5)); c+=vec3(.15,.085,.036)*exp(-(vP.z-9.)/2.)*(exp(-e*e/14.)+.25)*uLampI*(.3+.8*k.r); c=mix(c,skyLow(1.7)*.5,smoothstep(120.,900.,far)*.8); c*=mix(1.,.3,uDim); gl_FragColor=vec4(c+grit(),1.); }`, { side: T.DoubleSide })); m.frustumCulled = false; g.add(m);
-  const v = [], uv = [], q = [], R = rng(91), put = (x, y, z, w, h, r, k, fl) => { const o = v.length / 3; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.push(x, y + j * h, z - (i - .5) * w); uv.push((r[0] + ((fl ? 1 - i : i) ? r[2] : 0)) / AT[0], 1 - (r[1] + (j ? 0 : r[3])) / AT[1]); } q.push([x, o]); }; // seen from up the road: picture right = -z
-  put(-430, -1, 39, 70, 30, [0, 672, 1024, 340]); for (let i = 0; i < 64; i++) { const u = i / 63, x = -14 - 330 * u ** 1.8, w = 2.4 + R() * 3.6; put(x + R() * 4, -.15, 10.6 + w * .5 + R() * R() * 7, w, w * (.42 + R() * .26), [1026 + (R() * 4 | 0) * 256, 762, 250, 250], 0, R() < .5); }
-  q.sort((a, b) => a[0] - b[0]); const id = q.flatMap(([, o]) => [o, o + 1, o + 2, o, o + 2, o + 3]), G2 = new T.BufferGeometry(); G2.setAttribute('position', new T.Float32BufferAttribute(v, 3)); G2.setAttribute('uv', new T.Float32BufferAttribute(uv, 2)); G2.setIndex(id);
-  const b = new T.Mesh(G2, mat({ uMap: { value: map } }, `varying vec2 vU; varying vec3 vP; uniform float uD; uniform vec2 uRise; void main(){ vU=uv; vP=position; if(position.x>-400.) vP.x-=uD-82.; else vP.yz=vec2(-1.,4.)+(position.yz-vec2(-1.,4.))*uRise; gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, `uniform sampler2D uMap; varying vec2 vU; varying vec3 vP; void main(){ vec4 q=texture2D(uMap,vU); float far=-vP.x, near=1.-smoothstep(60.,200.,far); float e=lampE(vP.x); q.rgb+=q.a*(vec3(.16,.085,.03)*smoothstep(12.5,9.5,vP.z)*(exp(-e*e/20.)+.3)*uLampI*near+skyLow(1.7)*.10*smoothstep(100.,420.,far)); float l=max(q.r,q.g); q.rgb*=mix(1.,.3+.7*smoothstep(.4,.8,l),uDim); gl_FragColor=q; }`, { transparent: true, premultipliedAlpha: true, depthWrite: false, side: T.DoubleSide })); b.renderOrder = -60; b.frustumCulled = false; g.add(b); return g;
+  const m = new T.Mesh(G1, mat({}, 'varying vec3 vP; void main(){ vP=position; gl_Position=projectionMatrix*viewMatrix*vec4(position,1.); }', `varying vec3 vP; void main(){ vec2 q=vec2(vP.x+uD,vP.z); float far=length(vP-cameraPosition); vec4 n=texture2D(uNz,q*vec2(${pm(.05)},.06)), k=mix(texture2D(uNz,q*vec2(${pm(.31)},.22)),vec4(.5),smoothstep(12.,60.,far)); float e=lampE(vP.x); vec3 c=mix(vec3(.010,.036,.038),vec3(.050,.098,.085),smoothstep(.42,.75,n.r*.6+k.b*.5)); c+=vec3(.15,.085,.036)*exp(-(vP.z-9.)/2.)*(exp(-e*e/14.)+.25)*uLampI*(.3+.8*k.r); c=mix(c,skyLow(1.7)*.5,smoothstep(120.,900.,far)*.8); c*=mix(1.,.3,uDim); gl_FragColor=vec4(c+grit(),1.); }`, { side: T.DoubleSide })); m.frustumCulled = false; g.add(m);
+  /* the rise stands still, 430 m off. Bushes along the verge: one in every GAP metres of ground. A slot always holds the same distance from the bike, far ones first, and takes its bush from the ground passing under it, so they paint back to front for ever */
+  const N = 66, GAP = 5, v = [], uv = [], ix2 = [], card = (x, y, z, w, r) => { const o = v.length / 4; for (const [i, j] of [[0, 0], [1, 0], [1, 1], [0, 1]]) { v.push(x, y, z, w); uv.push(i, j, ...r); } ix2.push(o, o + 1, o + 2, o, o + 2, o + 3); };
+  card(-1, -1, 39, 70, [0, 672, 1024, 340]); for (let i = N - 1; i >= 0; i--) card(i, 0, 0, 0, [1026, 762, 250, 250]);
+  const G2 = new T.BufferGeometry(); G2.setAttribute('position', new T.Float32BufferAttribute(new Float32Array(v.length / 4 * 3), 3)); G2.setAttribute('aB', new T.Float32BufferAttribute(v, 4)); G2.setAttribute('aU', new T.InterleavedBufferAttribute(new T.InterleavedBuffer(new Float32Array(uv), 6), 2, 0)); G2.setAttribute('aR', new T.InterleavedBufferAttribute(G2.attributes.aU.data, 4, 2)); G2.setIndex(ix2);
+  const b = new T.Mesh(G2, mat({ uMap: { value: map } }, `attribute vec4 aB,aR; attribute vec2 aU; varying vec2 vU; varying vec3 vP; uniform vec2 uRise; void main(){ float u=aU.x, X=aR.x;
+      if(aB.x<0.) vP=vec3(-430.,-1.+aU.y*30.*uRise.y,4.+(aB.z-(aU.x-.5)*aB.w-4.)*uRise.x);
+      else { float c=uD/${GAP}., n=mod(floor(c)+aB.x*-1.-3.,${LOOP / GAP}.), x=(-fract(c)-aB.x-2.)*${GAP}., h1=hs(vec2(n,1.)), h2=hs(vec2(n,2.)), h3=hs(vec2(n,3.)), h4=hs(vec2(n,4.)), w=2.4+h1*3.6; X+=floor(h2*4.)*256.; if(h3<.5) u=1.-u; vP=vec3(x+h4*4.,-.15+aU.y*w*(.42+h3*.26),10.6+w*.5+h4*h2*7.-(aU.x-.5)*w); } // seen from up the road: picture right = -z
+      vU=vec2((X+u*aR.z)/${AT[0]}.,1.-(aR.y+(1.-aU.y)*aR.w)/${AT[1]}.); gl_Position=projectionMatrix*viewMatrix*vec4(vP,1.); }`, `uniform sampler2D uMap; varying vec2 vU; varying vec3 vP; void main(){ vec4 q=texture2D(uMap,vU); float far=-vP.x, near=1.-smoothstep(60.,200.,far); float e=lampE(vP.x); q.rgb+=q.a*(vec3(.16,.085,.03)*smoothstep(12.5,9.5,vP.z)*(exp(-e*e/20.)+.3)*uLampI*near+skyLow(1.7)*.10*smoothstep(100.,420.,far)); float l=max(q.r,q.g); q.rgb*=mix(1.,.3+.7*smoothstep(.4,.8,l),uDim); gl_FragColor=q*smoothstep(-325.,-290.,vP.x>-400.?vP.x:0.); }`, { transparent: true, premultipliedAlpha: true, depthWrite: false, side: T.DoubleSide })); b.renderOrder = -60; b.frustumCulled = false; g.add(b); return g;
 }
 
 /* ---------- thrown water: the wave that goes up behind the bike at the change, and the swell breaking on the groyne. One painted plume, a few big quads, one draw ---------- */
@@ -365,10 +377,10 @@ function water(dab) {
   add(0, .06, -.2, -4.9, 9.4, 4.1, 1); add(0, .03, .7, -4.3, 8.2, 3.1, 0); add(0, 0, -.9, -3.6, 6.6, 1.9, 1);
   add(1, .95, 74, 25, 62, 44, 1); add(1, .75, 37, 29, 54, 36, 0); add(1, .35, 10, 28, 40, 18, 1); add(1, .58, 96, 14, 56, 36, 0); // lags chosen so one is up when the film is held at any of its three stops
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aA', new T.Float32BufferAttribute(a, 4)); g.setAttribute('aB', new T.Float32BufferAttribute(b, 4)); g.setIndex(ix);
-  const o = new T.Mesh(g, mat({ uMap: { value: plume(dab) }, uB: { value: -1 }, uHero: { value: new T.Matrix4() } }, `attribute vec4 aA,aB; uniform float uB,uTime; uniform mat4 uHero; varying vec2 vU; varying vec4 vI; varying vec3 vP;
+  const o = new T.Mesh(g, mat({ uMap: { value: plume(dab) }, uB: { value: -1 }, uHero: { value: new T.Matrix4() } }, `attribute vec4 aA,aB; uniform float uB; uniform mat4 uHero; varying vec2 vU; varying vec4 vI; varying vec3 vP;
     void main(){ vU=aA.zw; vec3 P; float l, seed=0.;
-      if(aA.x<.5){ l=uB<0.?-1.:clamp((uB-aA.y)/(1.-aA.y),0.,1.); l=min(1.,l*1.45); float up=1.-pow(1.-min(1.,l*2.6),2.6), dn=smoothstep(.36,1.,l); P=vec3(aB.x*(.72+.38*sqrt(max(l,0.)))-1.6*l,.02+aB.w*(up*1.0-dn*dn*.45)-dn*dn*.5,aB.y); if(uB<0.) P=vec3(0.,-50.,0.); }
-      else { float c=uTime/3.4+aA.y; seed=floor(c); l=fract(c); float up=1.-pow(1.-min(1.,l*3.2),2.4), dn=smoothstep(.22,1.,l), big=.55+.6*fract(sin(seed*12.9+aA.y*78.2)*437.5); P=(uHero*vec4(aB.x,aB.w*big*(up-dn*dn*.55)-1.5-dn*4.,aB.y,1.)).xyz; if(P.z>-8.5) P.y-=30.; }
+      if(aA.x<.5){ l=uB<0.?-1.:clamp((uB-aA.y)/(1.-aA.y),0.,1.); l=min(1.,l*1.45); float up=1.-pow(1.-min(1.,l*2.6),2.6), dn=smoothstep(.36,1.,l); P=vec3(aB.x*(.72+.38*sqrt(max(l,0.)))-1.6*l,.02+aB.w*(up*1.0-dn*dn*.45)-dn*dn*.5,0.); vec2 f=normalize(cameraPosition.xz-vec2(0.,aB.y)); P=vec3(P.x*f.y,P.y,aB.y-P.x*f.x); if(uB<0.) P=vec3(0.,-50.,0.); }
+      else { float c=uT/3.44+aA.y; seed=mod(floor(c),80.); l=fract(c); float up=1.-pow(1.-min(1.,l*3.2),2.4), dn=smoothstep(.22,1.,l), big=.55+.6*fract(sin(seed*12.9+aA.y*78.2)*437.5); P=(uHero*vec4(aB.x,aB.w*big*(up-dn*dn*.55)-1.5-dn*4.,aB.y,1.)).xyz; if(P.z>-8.5) P.y-=30.; }
       vI=vec4(aA.x,l,seed,aA.y); vP=P; gl_Position=projectionMatrix*viewMatrix*vec4(P,1.); }`, `
     uniform sampler2D uMap; varying vec2 vU; varying vec4 vI; varying vec3 vP;
     void main(){ float l=vI.y; if(l<=0.||l>=1.) discard; vec2 u=vU; vec4 n=texture2D(uNz,u*vec2(1.1,.5)+vec2(vI.w,l*.18)), m=texture2D(uNz,u*vec2(3.1,1.3)+vec2(vI.w+.3,l*.4)); u+=(vec2(n.r,m.r)-.5)*vec2(.016,.03)*(.5+l*2.); u.y=clamp(u.y,.004,.996);
@@ -386,28 +398,25 @@ function skirt() {
   for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) { const o = i * 4 + j; ix.push(o, o + 1, o + 4, o + 1, o + 5, o + 4); }
   const g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(p, 3)); g.setAttribute('aS', new T.Float32BufferAttribute(a, 2)); g.setIndex(ix);
   const o = new T.Mesh(g, mat({}, 'attribute vec2 aS; varying vec2 vS; varying vec3 vP,vL; void main(){ vS=aS; vL=position; vec4 w=modelMatrix*vec4(position,1.); w.y-=smoothstep(-8.5,-6.,w.z)*30.; vP=w.xyz; gl_Position=projectionMatrix*viewMatrix*w; }', `varying vec2 vS; varying vec3 vP,vL;
-    void main(){ float l=texture2D(uNz,vL.xz*.018+vec2(0.,uTime*.02)).g, n=texture2D(uNz,vL.xz*.011-uTime*.012).r, s=.5+.5*sin(uTime*1.85+vS.x*.55), reach=.42+.34*s+.5*(n-.5), a=smoothstep(reach+.10,reach-.22,vS.y)*smoothstep(.10,.55,l*.75+n*.5+.35*(1.-vS.y))+smoothstep(.09,.0,abs(vS.y-reach))*.7;
+    void main(){ float l=texture2D(uNz,vL.xz*.018+vec2(0.,uT*${ps(.02)})).g, n=texture2D(uNz,vL.xz*.011-uT*${ps(.012)}).r, s=.5+.5*sin(uT*${ws(1.85)}+vS.x*.55), reach=.42+.34*s+.5*(n-.5), a=smoothstep(reach+.10,reach-.22,vS.y)*smoothstep(.10,.55,l*.75+n*.5+.35*(1.-vS.y))+smoothstep(.09,.0,abs(vS.y-reach))*.7;
       vec3 c=mix(vec3(.30,.48,.48),vec3(.82,.94,.89),smoothstep(.2,.8,l*.6+n*.5)); c*=mix(1.,.55,uDim); gl_FragColor=vec4(c+grit(),clamp(a,0.,1.)*.92); }`, { transparent: true, depthWrite: false, side: T.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })); o.renderOrder = -25; o.frustumCulled = false; return o;
 }
-
-/*STAGE*/
 
 export function makePlace() {
   const group = new T.Group(), dab = makeBrushes(); G.uNz.value = noise();
   group.add(sky(dab), sea(), shore(), surf());
   const hero = new T.Group(); hero.add(new T.Mesh(rocks(), heroMat(true)), new T.Mesh(tower(), heroMat(false)), skirt()); hero.children.forEach(o => { o.frustumCulled = false; }); group.add(hero);
-  const map = farPaint(dab), li = lights(), ld = land(map), far = cards(map); const wt = water(dab); group.add(lamps(), fence(), grass(), far, ld, li, wt);
-  /* how far the sea has slid sideways past the lens by time t: ground covered, less and less of it across the view as the camera swings ahead */
-  const slide = [0]; for (let i = 1; i <= 132; i++) { const t = i * 100, v = dist(t) - dist(t - 100); slide.push(slide[i - 1] + v * Math.cos(view(t).az * RAD)); }
+  const map = farPaint(dab), li = lights(), wt = water(dab); group.add(lamps(), fence(), grass(), cards(map), land(map), li, wt);
+  let shape = 0;
   return {
     group,
-    update({ t, d, cam, view: v, aspect, burst }) {
-      const i = clamp(t / 100, 0, 131.99), j = i | 0; G.uD.value = d; G.uSlide.value = mix(slide[j], slide[j + 1], i - j); G.uL0.value = mod(LAMP0 - d, LAMP_GAP) + LAMP_GAP;
-      G.uK.value = mix(1, .34, smooth(58, 86, v.az));
-      setHero(hero, { d, cam, az: v.az, cab: li.cab }); ld.visible = v.az > 58; hero.updateMatrix(); wt.material.uniforms.uHero.value.copy(hero.matrix);
-      wt.material.uniforms.uB.value = burst ?? (t > BEAT.burst - 90 && t < BEAT.burst + 1700 ? (t - BEAT.burst + 90) / 1790 : -1);
-      const e = cam.projectionMatrix.elements, P0 = e[0], P5 = e[5], wide = clamp((aspect - .7) / 1.4); // Fremantle sits on the horizon between the bike and the tower
-      const h = mix(.172, .125, wide) / P5, w = h * 836 / 420 * mix(.82, 1.15, wide); G.uRise.value.set(mix(.92, 1.35, wide), mix(1.1, 2.6, wide)); G.uCran.value.set(89.4 * RAD - Math.atan(mix(.43, .335, wide) / P0), h, w, 0);
+    /* d = metres ridden, time = seconds, burst = the wave behind the bike (-1 none, 0 to 1), aspect = the screen's width over its height */
+    update({ d, time, burst, aspect }) {
+      if (aspect !== shape) { // a new screen shape: set the far things down once
+        shape = aspect; const f = farPlaces(aspect); hero.position.set(f.x, G.uSea.value, f.z); hero.scale.setScalar(f.s); hero.rotation.y = f.turn; hero.updateMatrix(); hero.updateMatrixWorld(true); wt.material.uniforms.uHero.value.copy(hero.matrix);
+        li.cab.set(f.x, G.uSea.value + 104 * f.s, f.z, f.s); G.uCran.value.fromArray(f.port); G.uRise.value.fromArray(f.rise);
+      }
+      G.uD.value = mod(d, LOOP); G.uT.value = mod(time, SPAN); G.uL0.value = mod(LAMP0 - d, LAMP_GAP) + LAMP_GAP; wt.material.uniforms.uB.value = burst ?? -1;
     }
   };
 }
