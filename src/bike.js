@@ -161,6 +161,7 @@ function frame(k, B) {
   g.body(Body.path([-22, 0, 22].map(z => P3(603, 402, z)), 7, {}), { seg: 10, col: C.grey });
   k.satin.lathe(px(400), py(600), [[[0, 78], [6, 78], [9, 75], [9, 69.5]]], { N: 16, col: C.steel }).lathe(px(400), py(600), [[[9, -69.5], [10, -73], [8, -78], [0, -79]]], { N: 16, col: C.steel }).body(Body.path([P3(400, 600, -74), P3(412, 590, -80), P3(428, 570, -82), P3(434, 556, -79)], [5.5, 2.6], { up: [1, 0, 0] }), { seg: 8, round: [2, 2], col: C.dull }); // axle nut, quick release
   k.satin.plate('M392 606L412 604L424 628L418 640L402 636Z', 62, 67, { col: C.black, bevel: 1 }); // gear hanger
+  k.both(() => k.satin.lathe(px(BB[0]), py(BB[1]), [[[0, 39.3], [27, 39.3]], [[27, 39.3], [30, 39.8]]], { N: 26, col: [[.03, .025, .04], C.steel] })); // the empty bracket shell, seen when the bearings are out
   /* seatpost clamp, cable ports, brake hose stop */
   k.satin.body(Body.edges([[580, 291], [583, 302], [586.5, 313]], [[637.5, 280], [639.5, 289], [642, 299]], 17.5, { e: 2.7 }), { seg: 26, cap: [1, 1], col: C.black });
   k.satin.bolt(634, 292, 17.5, 3, 2.5); 
@@ -264,7 +265,12 @@ function chainPaint(o, un) {
     m.vertexShader.replace(WAS, `vec2 c0=onPath(aS+uShift), c1=onPath(aS+uShift+${(PITCH * MM).toFixed(6)}), dd=normalize(c1-c0), nn=vec2(-dd.y,dd.x), xy=c0+dd*position.x+nn*position.y; float zz=mix(${(Z_COG * MM).toFixed(4)},${(Z_RING * MM).toFixed(4)},smoothstep(${px(440).toFixed(4)},${px(690).toFixed(4)},xy.x)); vec4 p=vec4(xy,position.z+zz,1.); vec3 n=vec3(dd*normal.x+nn*normal.y,normal.z);`).replace('vL=position;', 'vL=position+vec3(aS,0.,0.);');
   return m;
 }
-const runOn = (mesh, bt, ends) => { const u = mesh.material.uniforms; bt.seg.forEach((s, i) => { u.uSeg.value[i].set(s[0], s[1], s[2], s[3]); u.uSeh.value[i].set(s[4], s[5], s[6]); }); u.uLen.value = bt.len; mesh.geometry.setDrawRange(0, ends[bt.links]); }; // put a chain on a path
+const runOn = (mesh, bt, ends) => { const u = mesh.material.uniforms; bt.seg.forEach((s, i) => { u.uSeg.value[i].set(s[0], s[1], s[2], s[3]); u.uSeh.value[i].set(s[4], s[5], s[6]); }); u.uLen.value = bt.len; mesh.geometry.setDrawRange(0, ends[bt.links]); mesh.userData.path = bt; }; // put a chain on a path
+/* the chain is bent in the shader, so a finger is tested against its path instead of its triangles */
+function chainHit(rc, hits) {
+  const M = this.matrixWorld, r = rc.ray.clone().applyMatrix4(M.clone().invert()), t = (.04 - r.origin.z) / r.direction.z; if (!(t > 0)) return; const p = r.at(t, new T.Vector3());
+  for (const [a, b, c, d, , l, turn] of this.userData.path.seg) { let e; if (!turn) { const q = clamp((p.x - a) * c + (p.y - b) * d, 0, l); e = hypot(p.x - a - c * q, p.y - b - d * q); } else { const an = ((Math.atan2(p.y - b, p.x - a) - d) * turn % TAU + TAU) % TAU; e = an * c <= l ? abs(hypot(p.x - a, p.y - b) - c) : 1; } if (e < .006) { const point = p.applyMatrix4(M); hits.push({ distance: rc.ray.origin.distanceTo(point), point, object: this }); return; } }
+}
 function cassette(k, ph, fin) {
   const g = k.metal;
   const t = [11, 12, 13, 14, 15, 16, 17, 19, 21, 23, 25], c = fin ? [hex('#c4c1d2'), hex('#8782a0')] : [hex('#7b5b47'), hex('#54402f')]; t.forEach((n, i) => sprocket(g, 0, 0, Z_COG + (6 - i) * 3.55, 1.7, n, n === 17 ? ph : 0, max(12, (t[i - 1] || 9) * PITCH / TAU - 1), { col: c[i % 2], face: dim(c[1], fin ? .16 : .2), dish: .6, back: n === 25 }));
@@ -493,17 +499,17 @@ export function makeBike() {
   const kit = fn => { const k = new Kit(); fn(k); return k; };
   /* c = centre in drawing units, g8 = how much road dust it takes, build gets { add(kit, to, matrix), hub(at, kit), body, un } */
   const item = (name, c, g8, build) => {
-    const un = itemUniforms(), g = new T.Group(), body = new T.Group(), mats = {}, meshes = []; let inn, out = false, ray = false; un.uG8.value = g8; g.name = name; g.visible = false; g.add(body); group.add(g);
+    const un = itemUniforms(), g = new T.Group(), body = new T.Group(), mats = {}, meshes = []; let inn = [], out = false, ray = false; const bare = () => { for (const m of inn) m.visible = out || ray; }; un.uG8.value = g8; g.name = name; g.visible = false; g.add(body); group.add(g);
     const mat = kind => mats[kind] ??= GLOWS[kind] ? paint(GLOWS[kind][0], { glow: GLOWS[kind][1], rim: 0, gloss: .3 }, un) : paint('#ffffff', { ...PAINTS[kind], vertexColors: true }, un);
     const put = (m, to = body, M) => { if (M) m.applyMatrix4(M); m.updateMatrix(); m.matrixAutoUpdate = false; to.add(m); meshes.push(m); return m; };
     const add = (k, to, M) => { let m; for (const [kind, q] of Object.entries(k.g)) if (q.i.length) m = put(new T.Mesh(q.geo ??= q.build(), mat(kind)), to, M); return m; };
-    const inside = (k, M) => { if (!inn) { inn = new T.Group(); body.add(inn); } return add(k, inn, M); }; // parts buried in the frame: only drawn while the item is out of its place or x-rayed
+    const inside = (k, M) => { const n = meshes.length; add(k, body, M); inn = meshes.slice(n); }; // parts buried in the frame: only drawn while the item is out of its place or x-rayed
     const hub = (at, k) => { const h = new T.Group(); h.position.set(px(at[0]), py(at[1]), 0); add(k, h); body.add(h); return h; };
     build({ add, put, hub, inside, body, un, mat });
     const it = items[name] = { group: g, c, box: new T.Box3(), show(on) { g.visible = !!on; },
-      move({ x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {}) { g.position.set(home.x + x * S, home.y - y * S, home.z + z * S); g.rotation.set(rx, ry, rz); g.scale.setScalar(s); out = !!(x || y || z || rx || ry || rz || s !== 1); if (inn) inn.visible = out || ray; },
+      move({ x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {}) { g.position.set(home.x + x * S, home.y - y * S, home.z + z * S); g.rotation.set(rx, ry, rz); g.scale.setScalar(s); out = !!(x || y || z || rx || ry || rz || s !== 1); bare(); },
       hi(rgb, w = 1) { if (!rgb) { un.uHi.value.w = 0; return; } if (typeof rgb === 'string') rgb = tint[rgb] ??= hex(rgb); un.uHi.value.set(rgb[0] ?? rgb.r, rgb[1] ?? rgb.g, rgb[2] ?? rgb.b, w); },
-      side(v = 0) { un.uS.value = v; }, xray(on) { if (ray === !!on) return; ray = !!on; if (inn) inn.visible = out || ray; for (const m of meshes) { m.onBeforeRender = ray ? nearer : plain; m.onAfterRender = ray ? normalDepth : plain; } } };
+      side(v = 0) { un.uS.value = v; }, xray(on) { if (ray === !!on) return; ray = !!on; bare(); for (const m of meshes) { m.onBeforeRender = ray ? nearer : plain; m.onAfterRender = ray ? normalDepth : plain; } } };
     const home = new T.Vector3(px(c[0]), py(c[1]), 0); list.push(it); it.settle = () => { g.updateMatrixWorld(true); const b = new T.Box3(); for (const m of meshes) { if (m.userData.free) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); it.box.union(b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); } it.box.getCenter(v3); if (abs(v3.z) > .012) home.z = v3.z; body.position.set(-home.x, -home.y, -home.z); it.move(); };
     return it;
   }, tint = {};
@@ -516,7 +522,7 @@ export function makeBike() {
   /* drivetrain */
   const small = belt(false), big = belt(true), pedals = [1, -1].map(s => kit(k => pedal(k, s)));
   const links = max(small.links, big.links), oldChain = chainGeo(links, [hex('#a06d45'), hex('#694228'), hex('#7d5136'), hex('#57361f')]), newChain = chainGeo(links, [hex('#d6d3e2'), hex('#827d97'), hex('#a5a0ba'), hex('#5a5569')]), twin = g => { const n = new T.BufferGeometry(); for (const a in g.attributes) n.setAttribute(a, g.attributes[a]); n.setIndex(g.index); n.boundingBox = g.boundingBox; n.boundingSphere = g.boundingSphere; return n; };
-  const chain = (name, ch, bt, g8, look) => { let mesh; item(name, [590, 656], g8, o => { mesh = o.put(new T.Mesh(ch.geo, chainPaint(look, o.un))); runOn(mesh, bt, ch.ends); chains.push(mesh.material.uniforms.uShift); }); return mesh; };
+  const chain = (name, ch, bt, g8, look) => { let mesh; item(name, [590, 656], g8, o => { mesh = o.put(new T.Mesh(ch.geo, chainPaint(look, o.un))); mesh.raycast = chainHit; runOn(mesh, bt, ch.ends); chains.push(mesh.material.uniforms.uShift); }); return mesh; };
   const oldRun = chain('chain-old', oldChain, small, .5, { gloss: .35, metal: .15, rim: .7 }); chain('chain-new', newChain, small, .04, { gloss: .85, metal: .6, rim: .7 }); chain('chain-big', { geo: twin(newChain.geo), ends: newChain.ends }, big, .04, { gloss: .85, metal: .6, rim: .7 });
   for (const fin of [false, true]) {
     const v = fin ? '-new' : '-old', g8 = fin ? .05 : 1;
@@ -548,13 +554,13 @@ export function makeBike() {
     for (const [g, s] of orbit) { const a = -A0 - crank + (s > 0 ? 0 : PI); g.position.set(px(BB[0]) + cos(a) * CRANK * S, py(BB[1]) + sin(a) * CRANK * S, 0); g.rotation.z = .05 - .13 * sin(a + .5); }
     const b = clamp(blur); for (const f of fades) { f.a.value = 1 - .8 * b; f.k.value = b; f.sg.visible = b > .01; f.sg.rotation.z = -(wheel * .11) % TAU; } flap.uT.value = time; flap.uFl.value = clamp(loose);
   }
+  { const it = items['mech-big'], show = it.show; it.show = on => { show(on); runOn(oldRun, on ? big : small, oldChain.ends); }; } // an old chain on big pulleys: the same chain, a longer way round
   pose(); for (const it of list) { it.settle(); delete it.settle; }
   /* shows exactly the bike that this set of parts makes, everything home and plain */
   const known = new Map();
   function fit(set) {
     const has = id => set.has ? set.has(id) : set.includes(id); let key = 0; for (let i = 0; i < IDS.length; i++) if (has(IDS[i])) key |= 1 << i; let on = known.get(key); if (!on) { const names = itemsFor(set); known.set(key, on = list.map(it => names.includes(it.group.name))); }
     for (let i = 0; i < list.length; i++) { const it = list[i]; it.show(on[i]); it.move(); it.hi(); it.side(0); it.xray(false); }
-    runOn(oldRun, has('pulleys') ? big : small, oldChain.ends); // an old chain on big pulleys: the same chain, a longer way round
   }
   fit([]); return { group, items, fit, pose };
 }

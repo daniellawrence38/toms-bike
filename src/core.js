@@ -64,7 +64,7 @@ export function paint(color, { gloss = .6, metal = 0, rim = 1, glow = 0, vertexC
         if(uS<-.5 && vP.x>uCut) discard; if(uS>.5 && vP.x<uCut) discard;
         vec3 N=normalize(vN), V=normalize(cameraPosition-vP); if(!gl_FrontFacing) N=-N; float nv=clamp(dot(N,V),0.,1.), gloss=uG;
         vec3 alb=uC${vertexColors ? '*vCol' : ''};
-        if(uGrime*uG8>.004){ float q=n3(vL*38.)*.6+n3(vL*130.)*.4, low=smoothstep(1.05,.15,vP.y), k=uGrime*uG8*clamp(smoothstep(.30,.78,q)*.62+.16+.34*low+.16*N.y,0.,1.)*.74; alb=mix(alb,vec3(.40,.33,.25)*(.72+.5*q),k); gloss*=1.-.8*k; }
+        if(uGrime*uG8>.004){ float q=n3(vL*38.)*.6+n3(vL*130.)*.4, low=smoothstep(1.05,.15,vP.y), k=uGrime*uG8*clamp(smoothstep(.12,.95,q)*.62+.16+.34*low+.16*N.y,0.,1.)*.74; alb=mix(alb,vec3(.40,.33,.25)*(.72+.5*q),k); gloss*=1.-.8*k; }
         vec3 amb=mix(vec3(.10,.16,.17),vec3(.30,.44,.46),N.y*.5+.5);
         vec3 c=alb*(amb+lampLight(vP,N,.16)+uFlash*vec3(1.,.72,.4)*(.35+.65*max(0.,-N.x*.3+.6)));
         float F=.05+.95*pow(1.-nv,5.); vec3 env=nightEnv(reflect(-V,N));
