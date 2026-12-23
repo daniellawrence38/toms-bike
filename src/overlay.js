@@ -79,14 +79,17 @@ export function planCallouts(ids, spots, R, box) {
     [L.slice(0, top), L.slice(top)].forEach((grp, k) => {
       grp.sort((a, b) => a.p[0] - b.p[0]);
       const rows = k ? o.rb : o.rt, edge = k ? A.y + A.h + 12 : A.y - 12, y = r => k ? edge + r * (H + gap) : edge - (r + 1) * (H + gap) + gap; // row 0 is next to the bike
-      if (rows === 1) { const tot = grp.length * o.cw + (grp.length - 1) * gap, x0 = R.x + (R.w - tot) / 2; grp.forEach((q, i) => { const x = x0 + i * (o.cw + gap), yy = y(0); out.push({ ...q, x, y: yy, w: o.cw, h: H, line: [[clip(q.p[0], x + 14, x + o.cw - 14), k ? yy : yy + H], q.p] }); }); return; }
+      if (rows === 1) { const tot = grp.length * o.cw + (grp.length - 1) * gap, x0 = R.x + (R.w - tot) / 2; grp.forEach((q, i) => { const x = x0 + i * (o.cw + gap), yy = y(0); out.push({ ...q, k, x, y: yy, w: o.cw, h: H, run: p => [[clip(p[0], x + 14, x + o.cw - 14), k ? yy : yy + H], p] }); }); return; }
       const mid = Math.ceil(grp.length / 2), sides = [grp.slice(0, mid), grp.slice(mid).reverse()]; // outermost first
       sides.forEach((col, right) => col.forEach((q, i) => {
         const outer = i === 0 && col.length > 1, inset = outer ? 0 : 18, w = o.cw - inset, x = right ? R.x + R.w - w - inset : R.x + inset, yy = y(outer ? 1 : 0), ey = k ? yy : yy + H;
-        const ex = outer ? (right ? R.x + R.w - 7 : R.x + 7) : clip(q.p[0], x + 14, x + w - 14);
-        out.push({ ...q, x, y: yy, w, h: H, line: outer ? [[ex, ey], [ex, k ? edge - 5 : edge + 5], q.p] : [[ex, ey], q.p] });
+        const side = right ? R.x + R.w - 7 : R.x + 7;
+        out.push({ ...q, k, x, y: yy, w, h: H, run: p => outer ? [[side, ey], [side, k ? edge - 5 : edge + 5], p] : [[clip(p[0], x + 14, x + w - 14), ey], p] });
       }));
     });
+    /* swap labels in the same group while that leaves fewer crossed lines */
+    const count = () => { let n = 0; out.forEach((a, i) => { a.line = a.run(a.p); for (let j = 0; j < i; j++) { const b = out[j].line; for (let m = 1; m < a.line.length; m++) for (let q = 1; q < b.length; q++) if (crosses(a.line[m - 1], a.line[m], b[q - 1], b[q])) n++; } }); return n; }, trade = (a, b) => { [a.id, b.id, a.p, b.p] = [b.id, a.id, b.p, a.p]; };
+    for (let best = count(), better = true; best && better;) { better = false; for (const a of out) for (const b of out) if (a !== b && a.k === b.k) { trade(a, b); const n = count(); if (n < best) { best = n; better = true; } else trade(a, b); } } count();
   }
   return { labels: out, view: { az: 0, eye: .95, cx, cy, s, ux: box.x0 + box.w / 2, uy: box.y0 + box.h / 2 } };
 }
@@ -98,7 +101,7 @@ export function drawCallouts(el, plan, tag, clear, lit = () => false) {
 }
 
 /* ---------- the film's lettering: where it sits, and what it does at time t ---------- */
-const vis = (e, v) => { if (e._v !== v) { e._v = v; e.style.visibility = v ? 'visible' : 'hidden'; } }, op = (e, v) => { v = +v.toFixed(3); if (e._o !== v) { e._o = v; e.style.opacity = v; } vis(e, v > 0); }, tf = (e, v) => { if (e._t !== v) { e._t = v; e.style.transform = v; } }, at = (x, y) => `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
+const vis = (e, v) => { if (e._v !== v) { e._v = v; e.style.visibility = v ? 'visible' : 'hidden'; } }, dim = (e, v) => { v = +v.toFixed(3); if (e._o !== v) { e._o = v; e.style.opacity = v; } }, op = (e, v) => { dim(e, v); vis(e, v > 0); }, tf = (e, v) => { if (e._t !== v) { e._t = v; e.style.transform = v; } }, at = (x, y) => `translate3d(${x.toFixed(1)}px,${y.toFixed(1)}px,0)`;
 export function makeLettering() {
   const board = $('#board'), signs = $('#signs'), tot = $('#tot'), foot = $('#foot'), bar = $('#filmbar'), veil = $('#veil'), cap = $('#cap'), hud = $('#hud');
   signs.innerHTML = SIGNS.map(s => `<div class="sign"><i></i><div><b>${s.name}</b><span>${watt(s.w)}</span></div></div>`).join('');
@@ -129,7 +132,7 @@ export function makeLettering() {
     /* labels in the two exploded beats */
     for (const [e, a, b, calls, leads] of sets) {
       const on = t >= a + 300 && t < b; op(e, on ? 1 - ramp(t, b - 130, b, 'in') : 0); if (!on) continue;
-      calls.forEach((q, i) => { const u = ramp(t, a + 420 + i * 50, a + 620 + i * 50, 'out'); op(q, u); tf(q, `scale(${(.8 + .2 * u).toFixed(3)})`); }); leads.forEach((q, i) => op(q, ramp(t, a + 520 + i * 50, a + 640 + i * 50)));
+      calls.forEach((q, i) => { const u = ramp(t, a + 420 + i * 50, a + 620 + i * 50, 'out'); dim(q, u); tf(q, `scale(${(.8 + .2 * u).toFixed(3)})`); }); leads.forEach((q, i) => dim(q, ramp(t, a + 520 + i * 50, a + 640 + i * 50)));
     }
     /* the board swings in, the watt signs switch on one by one, then both go past like signs on the road */
     const c = CUE.board, a = ramp(t, c - 60, c + 230, 'out'), a2 = ramp(t, c + 20, c + 330, 'out'), z = ramp(t, CUE.swing + 700, CUE.swing + 1100, 'in'), on = a > 0 && z < 1, u = t - c - 230, sway = u > 0 ? Math.exp(-u / 160) * Math.sin(u / 52) * 5 : 0;

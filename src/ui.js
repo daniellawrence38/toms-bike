@@ -16,8 +16,8 @@ $('#note').textContent = `Prices checked ${PRICES_CHECKED}.`;
 $$('.sq svg').forEach(e => { for (const [k, v] of [['fill', 'none'], ['stroke', 'currentColor'], ['stroke-width', 3], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']]) e.setAttribute(k, v); });
 
 /* ---------- Layout ---------- */
-let sharp = 1;
-const sizeStage = () => { const L = st.L; stage?.size(L.W, L.H, Math.min(devicePixelRatio || 1, L.W > 700 ? 1.5 : 2) * sharp, L); };
+let sharp = 1; const density = () => Math.min(devicePixelRatio || 1, st.L.W > 700 ? 1.5 : 2), floor = () => Math.min(1, (st.L.wide ? .8 : 1) / density()); // sharp: share of the full pixel density in use
+const sizeStage = () => { const L = st.L; stage?.size(L.W, L.H, density() * sharp, L); };
 function layout() {
   document.body.classList.remove('tiered'); $('#turnbar').hidden = false;
   const el = $('#stage'), W = el.clientWidth, H = el.clientHeight, side = W > H && H < 520, wide = W >= 860 && !side; if (!W || !H) return;
@@ -59,7 +59,7 @@ function play(from = 0) {
 }
 function seek(t) { if (st.mode !== 'film') { clearOpen(); setMode('film'); } hush(); st.playing = false; render(clamp(t, 0, CUE.end)); }
 function finish(jump, focus = jump) { // hand over to the page: jump for Skip, otherwise the camera swings home from where the film left it
-  clearTimeout(st.story); st.story = 0; st.playing = false; hush(); words.clear(!jump); setMode('explore'); st.build = 'final'; st.az = 5; if (jump) stage?.snap(); loops(1e8); applyExplore(!!jump);
+  clearTimeout(st.story); st.story = 0; st.playing = false; if (jump || st.t < CUE.front) hush(); words.clear(!jump); setMode('explore'); st.build = 'final'; st.az = 5; if (jump) stage?.snap(); loops(1e8); applyExplore(!!jump);
   if (focus) $('#btn-replay').focus({ preventScroll: true });
 }
 /* reduced motion: the same story as a set of stills */
@@ -155,8 +155,8 @@ function setBuild(b) {
 }
 function showTier(k) { if (st.mode === 'film') finish(); endStory(); st.part = null; st.tier = st.tier === k ? 0 : k || 0; spin = null; applyExplore(false); Sound.play('blip'); }
 function openPart(id) {
-  if (st.mode === 'film') finish(); endStory(); const had = st.part; st.part = id; if (id && st.tier) st.tier = byId(id).tier; spin = null; applyExplore(false); Sound.play(id ? 'whoosh' : 'tap', { gain: .6 });
-  if (id && !had) { st.from = document.activeElement?.dataset?.open || null; $('#card-close').focus({ preventScroll: true }); }
+  if (st.mode === 'film') finish(); endStory(); const had = st.part, from = document.activeElement?.dataset?.open || null; st.part = id; if (id && st.tier) st.tier = byId(id).tier; spin = null; applyExplore(false); Sound.play(id ? 'whoosh' : 'tap', { gain: .6 });
+  if (id && !had) { st.from = from; $('#card-close').focus({ preventScroll: true }); }
   if (!id && st.from) { $(`#calls [data-open="${st.from}"], #list [data-open="${st.from}"]`)?.focus({ preventScroll: true }); st.from = null; }
 }
 const step = d => { const i = PARTS.findIndex(p => p.id === st.part); openPart(PARTS[(i + d + PARTS.length) % PARTS.length].id); };
@@ -164,10 +164,11 @@ const step = d => { const i = PARTS.findIndex(p => p.id === st.part); openPart(P
 /* ---------- Lock-on brackets round the open part ---------- */
 let lockFor = null; const corners = $$('#lock i');
 function brackets() {
-  const g = $('#lock'), b = stage.box(st.part), R = st.L.ex, M = 9, right = R.x + R.w - (st.L.wide ? 410 : 0), ok = b && b.w + 2 * M < right && b.h + 2 * M < R.h && b.x - M > 2 && b.x + b.w + M < right - 2 && b.y - M > 2 && b.y + b.h + M < R.y + R.h - 2; // a wheel bigger than the picture needs no pointing out
+  const g = $('#lock'), b = stage.box(st.part), R = st.L.ex, M = 9, X0 = R.x - 4, X1 = R.x + R.w + 4 - (st.L.wide ? 410 : 0), Y0 = R.y + 2, Y1 = R.y + R.h - 6, inside = b && b.x - M > X0 && b.x + b.w + M < X1 && b.y - M > Y0 && b.y + b.h + M < Y1;
+  const ok = b && (inside || !['tyres', 'gp5000', 'wheels'].includes(st.part)); // a wheel bigger than the picture needs no pointing out
   g.style.visibility = ok ? 'visible' : 'hidden'; if (!ok) return;
   if (lockFor !== st.part) { lockFor = st.part; g.dataset.tier = byId(st.part).tier; if (!calm.matches) corners.forEach((e, i) => e.animate([{ opacity: 0 }, { opacity: 0, offset: .5 }, { opacity: 1 }], { duration: 420 })); }
-  const x0 = b.x - M, y0 = b.y - M, x1 = b.x + b.w + M, y1 = b.y + b.h + M, k = Math.min(1, (x1 - x0) / 60, (y1 - y0) / 60).toFixed(3);
+  const x0 = Math.max(X0, b.x - M), y0 = Math.max(Y0, b.y - M), x1 = Math.min(X1, b.x + b.w + M), y1 = Math.min(Y1, b.y + b.h + M), k = Math.min(1, (x1 - x0) / 60, (y1 - y0) / 60).toFixed(3);
   corners.forEach((e, i) => { e.style.transform = `translate3d(${(i % 2 ? x1 : x0).toFixed(1)}px,${(i > 1 ? y1 : y0).toFixed(1)}px,0) scale(${i % 2 ? -k : k},${i > 1 ? -k : k})`; });
 }
 
@@ -207,22 +208,26 @@ scene.addEventListener('pointerup', drop); scene.addEventListener('pointercancel
 
 /* ---------- Main loop ---------- */
 let prev = 0;
-/* if a phone cannot keep up, draw fewer pixels rather than fewer frames */
-let gaps = [], tried = null, easing = true;
+/* If a phone cannot keep up, draw fewer pixels rather than fewer frames, but never under one for each CSS pixel. When frames are quick again, sharpen up a step;
+   if that proves too much, step back and wait twice as long before trying again. Resizing wipes the picture, so this runs just before a frame is drawn. */
+let gaps = [], tried = null, easing = true, quick = 0, patience = 4000;
 function ease(ms) {
-  if (!easing || ms > 250 || sharp <= .5 && !tried) return; gaps.push(ms); if (gaps.length < 45) return; const m = gaps.sort((a, b) => a - b)[22]; gaps = [];
-  if (tried && tried.m > 31 && tried.m < 36 && Math.abs(m - tried.m) < 1) { sharp = tried.sharp; tried = null; easing = false; return sizeStage(); } // held at 30 a second by the phone itself, so fewer pixels do not help
-  tried = null; if (m > 21 && sharp > .5) { tried = { m, sharp }; sharp = Math.max(.5, sharp * (m > 32 ? .7 : .84)); sizeStage(); }
+  if (!easing || ms > 250) return; gaps.push(ms); if (gaps.length < 45) return; const m = gaps.sort((a, b) => a - b)[22], was = tried, set = v => { tried = { m, sharp, up: v > sharp }; sharp = v; sizeStage(); }; gaps = []; tried = null;
+  if (was && !was.up && was.m > 31 && was.m < 36 && Math.abs(m - was.m) < 1) { easing = false; sharp = was.sharp; return sizeStage(); } // held at 30 a second by the phone itself, so fewer pixels do not help
+  if (m > 21) { quick = 0; if (was?.up) patience = Math.min(120000, patience * 2); if (sharp > floor()) set(Math.max(floor(), sharp * (m > 32 ? .7 : .84))); }
+  else if (sharp < 1 && (quick += m * 45) > patience) { quick = 0; set(Math.min(1, sharp * 1.2)); }
 }
+/* resizing also makes the camera jump to where it is going, so after the film it waits until the camera has arrived */
+const arrived = a => { const v = stage.view; return !!v && !spin && Math.abs(v.az - a.az) < .5 && Math.abs(v.cx - a.cx) < 1.5 && Math.abs(v.cy - a.cy) < 1.5 && Math.abs(Math.log(v.s / a.s)) < .01; };
 function tick(now) {
   requestAnimationFrame(tick); if (document.hidden) { prev = 0; return; } const gap = prev ? now - prev : 16, dt = Math.min(50, gap); prev = now;
   if (st.mode === 'film' && st.playing) {
-    const t = st.t + dt; while (sfxAt < SOUNDS.length && SOUNDS[sfxAt][0] <= t) { const [, n, o] = SOUNDS[sfxAt++]; Sound.play(n, o); } loops(t);
-    if (t >= CUE.end) { render(CUE.end); finish(); } else render(t); ease(gap);
+    ease(gap); const t = st.t + dt; while (sfxAt < SOUNDS.length && SOUNDS[sfxAt][0] <= t) { const [, n, o] = SOUNDS[sfxAt++]; Sound.play(n, o); } loops(t);
+    if (t >= CUE.end) { render(CUE.end); finish(); } else render(t);
   } else if (st.mode === 'explore' && stage) {
     if (!$('#watts').hidden && !st.L.wide && !st.L.side) return; // the list covers the picture
     steer(dt); if (calm.matches && now > still) return;
-    if (calm.matches) stage.snap(); stage.explore({ build: st.build, tier: st.part ? 0 : st.tier, part: st.part, view: aim(), calm: calm.matches }, dt); if (st.part) brackets(); if (!calm.matches) ease(gap);
+    const to = aim(); if (calm.matches) stage.snap(); else if (arrived(to)) ease(gap); stage.explore({ build: st.build, tier: st.part ? 0 : st.tier, part: st.part, view: to, calm: calm.matches }, dt); if (st.part) brackets();
   }
 }
 
@@ -242,11 +247,12 @@ addEventListener('keydown', e => {
   if (e.key === 'Escape') { if (!$('#watts').hidden) openWatts(false); else if (st.mode === 'film') finish(true); else if (st.part) openPart(null); else if (st.tier) showTier(st.tier); }
   else if (d && $('#watts').hidden) { if (st.part) step(d); else if (resting()) { e.preventDefault(); turnTo((spin && 'to' in spin ? spin.to : st.az) + 15 * d, 260); } }
 });
+addEventListener('pointerdown', () => { document.body.dataset.by = 'finger'; }, true); addEventListener('keydown', () => { document.body.dataset.by = 'keys'; }, true); // the focus ring is for the keyboard
 let rz; addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(layout, 120); });
 document.addEventListener('visibilitychange', () => { if (document.hidden) hush(); else { still = performance.now() + 300; if (st.mode === 'explore') loops(1e8); } });
 calm.addEventListener?.('change', () => { if (calm.matches && st.mode === 'film') finish(true); else if (st.mode === 'explore') applyExplore(true); });
 
-window.PROPEL = { PARTS, tile, BUILDS, CUE, HIT, wattsOf, costOf, openWatts, state: st, duration: CUE.end, play, seek, skip: () => finish(true, false), setBuild, showTier, openPart, turnTo, restView, get stage() { return stage; }, get sharp() { return sharp; } };
+window.PROPEL = { PARTS, BOX, EXPLODED, tile, BUILDS, CUE, HIT, wattsOf, costOf, openWatts, state: st, duration: CUE.end, play, seek, skip: () => finish(true, false), setBuild, showTier, openPart, turnTo, restView, pool: () => pool(), ready: false, get stage() { return stage; }, get sharp() { return sharp; } };
 
 /* ---------- Start ---------- */
 function noPicture(why) { stage = null; st.why = why; document.body.classList.add('flat'); $('#list').hidden = false; if (st.L) layout(); }
@@ -256,6 +262,6 @@ async function boot() {
   const c = $('#scene canvas');
   try { stage = makeStage(c); c.addEventListener('webglcontextlost', e => { e.preventDefault(); if (st.mode === 'film') finish(); noPicture('The 3D picture stopped. Reload the page to start it again. The parts and prices still work.'); setMode('explore'); applyExplore(true); }); }
   catch (e) { console.warn('3D could not start', e); noPicture('There’s no picture because 3D graphics are switched off in this browser. The parts and prices still work.'); }
-  layout(); document.body.classList.add('ready'); if (!stage || calm.matches) finish(true, false); else play(0); window.READY = true; requestAnimationFrame(tick);
+  layout(); document.body.classList.add('ready'); if (!stage || calm.matches) finish(true, false); else play(0); window.READY = PROPEL.ready = true; requestAnimationFrame(tick);
 }
 Promise.all([500, 700].map(w => document.fonts?.load(`${w} 16px Barlow`)).concat(document.fonts?.load('40px Dela'))).then(boot, boot);

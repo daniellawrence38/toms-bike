@@ -1,5 +1,5 @@
 {
-  "name": "city-beach",
+  "name": "toms-propel",
   "private": true,
   "type": "module",
   "scripts": { "build": "node build.mjs" },

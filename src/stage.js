@@ -39,14 +39,14 @@ export function makeStage(canvas, { keep = false, parts = globalThis.PARTS || PA
   const key = s => [...s].sort().join();
   function explore(o, dt) {
     const g = live, still = !!(o.part || o.tier), s = setFor(o.build, o.part, o.tier), k = key(s); dt = Math.min(dt, 60);
-    if (last === F) { g.d = F.d; g.time = F.time; g.v = 1.6; g.crank = F.roll / WHEEL_R * GEAR; g.set = null; g.grime = 0; g.trail = .6; if (F.ms >= C.end - 60) { slow = 1; } else jump = true; vel = {}; }
+    if (last === F) { g.d = F.d; g.time = F.time; g.v = 1.6; g.crank = F.roll / WHEEL_R * GEAR; g.set = null; g.grime = 0; g.trail = .6; if (F.ms >= C.end - 60) { slow = 1; jump = false; } else jump = true; vel = {}; }
     if (g.set !== k) { const was = g.names; g.names = itemsFor(s); const quick = g.set === null || jump || o.calm || still; g.from = quick ? null : was; g.wipe = quick ? 1 : 0; g.set = k; g.flash = less(g.names, was); g.age = 0; }
     g.wipe = Math.min(1, g.wipe + dt / 620); g.age += dt; g.ms += dt; g.still = clamp(g.still + (still ? dt : -dt) / 260); g.time += dt / 1000 * (o.calm ? 0 : 1);
     /* riding on, or rolling to a stop so the open part stands still */
     const goal = still || o.calm ? 0 : { stock: 3.4, refreshed: 6.5, final: 11 }[o.build]; g.v += (goal - g.v) * (1 - Math.exp(-dt / (goal > g.v ? 520 : 150))); if (g.v < .02 && !goal) g.v = 0; g.d += g.v * dt / 1000;
     if (goal) g.crank += g.v * dt / 1000 / WHEEL_R * GEAR; else { const to = Math.ceil(g.crank / TAU - .02) * TAU; g.crank = o.calm || jump ? to : g.crank + Math.min(to - g.crank, dt / 1000 * Math.max(.6, (to - g.crank) * 7)); }
     /* camera: a spring, so it starts and stops softly and follows a finger closely */
-    const v = o.view, w = slow ? 3.6 : 13; if (!view || jump || !Object.values(view).every(isFinite)) { view = { ...v }; vel = {}; } else { const n = {}, h = dt / 1000; let far = 0; for (const q in v) { const a = q === 's' ? Math.log(view.s) : view[q] ?? v[q], b = q === 's' ? Math.log(v.s) : v[q], e = Math.exp(-w * h), x = a - b, u = vel[q] || 0, c = u + w * x; n[q] = b + (x + c * h) * e; vel[q] = (u - w * c * h) * e; if (q === 'az') far = Math.abs(x); if (q === 's') n.s = Math.exp(n.s); } view = n; if (slow && far < .4) slow = 0; } jump = false;
+    const v = o.view, w = slow ? 2.4 : 13; if (!view || jump || !Object.values(view).every(isFinite)) { view = { ...v }; vel = {}; } else { const n = {}, h = dt / 1000; let far = 0; for (const q in v) { const a = q === 's' ? Math.log(view.s) : view[q] ?? v[q], b = q === 's' ? Math.log(v.s) : v[q], e = Math.exp(-w * h), x = a - b, u = vel[q] || 0, c = u + w * x; n[q] = b + (x + c * h) * e; vel[q] = (u - w * c * h) * e; if (q === 'az') far = Math.abs(x); if (q === 's') n.s = Math.exp(n.s); } view = n; if (slow && far < .4) slow = 0; } jump = false;
     const wiping = g.wipe < 1, on = g.names, tint = o.part ? TINT[parts.find(p => p.id === o.part).tier] : TINT[o.tier || 3]; bike.only(wiping && g.from ? [...new Set([...on, ...g.from])] : on);
     if (wiping && g.from) { for (const n of less(g.from, on)) bike.items[n].side(-1); for (const n of less(on, g.from)) bike.items[n].side(1); }
     if (still) { const p = .5 - .5 * Math.cos(g.ms / 1000 * TAU / 1.7), a = o.calm ? .42 : mix(.26, .52, p) + .5 * Math.exp(-g.age / 160) * 0, ids = o.part ? [o.part] : parts.filter(q => q.tier === o.tier).map(q => q.id);
