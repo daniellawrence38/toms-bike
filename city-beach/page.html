@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02080b">
+<title>Tom’s Propel at City Beach</title>
+<meta name="claude:search" content="A 13-second 3D animation of Tom’s red road bike riding along City Beach in Perth at night. The tired bike goes dark, a band of light turns it into its final form, a wave breaks and the camera swings from side on to front quarter to front on, with the groyne, lookout tower and Fremantle cranes behind. Play or pause it, or hold one of three camera angles. Wet road, neon and street lamps, anime street-racing style.">
+<style>
+/*FONTS*/
+:root{--night:#02080b;--line:#2c5a58;--led:#ffb53f;--ink:#dfeae4}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;overflow:hidden;background:var(--night);color:var(--ink);font:500 16px/1.3 Barlow,system-ui,sans-serif;-webkit-text-size-adjust:100%}
+body{display:grid;grid-template-rows:auto minmax(0,1fr) auto;height:100dvh}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+button:focus-visible{outline:3px solid #63e6f7;outline-offset:2px}
+header{display:flex;align-items:center;gap:10px;padding:calc(8px + env(safe-area-inset-top)) 12px 8px}
+h1{font-size:18px;font-weight:700;line-height:1.15;margin-right:auto}
+#play{width:44px;height:44px;display:grid;place-items:center;border:2px solid var(--line);border-radius:6px;flex:none}
+#play svg{width:18px;height:18px}#play[aria-label=Pause] .a,#play[aria-label=Play] .b{display:none}
+#stage{position:relative;overflow:hidden;overflow:clip;contain:strict;background:var(--night)}
+#stage>*{position:absolute}
+canvas{inset:0;width:100%;height:100%;display:block;opacity:0;transition:opacity .4s}.ready canvas{opacity:1}
+#wait{inset:0;display:grid;place-items:center;text-align:center;padding:30px;font-size:18px;font-weight:700}.ready #wait{display:none}
+#stage>.t{visibility:hidden}.ready>.t{will-change:transform}
+/* title: an amber LED board */
+#board{background:#070504;border:3px solid #1d3436;box-shadow:0 0 0 1px #000,0 6px 24px rgba(0,0,0,.6);display:grid;place-items:center;overflow:hidden;font-family:Dela;line-height:1.05;letter-spacing:-.01em;text-align:center;color:var(--led);text-shadow:0 0 14px rgba(255,120,20,.75)}
+#board::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(90deg,rgba(6,4,2,.5) 0 .7px,transparent .7px 3px),repeating-linear-gradient(0deg,rgba(6,4,2,.5) 0 .7px,transparent .7px 3px)}
+/* watts: three road signs, dark until each one switches on */
+#sg{display:grid;gap:6px}
+.sg{position:relative;height:56px;border-radius:5px;background:#04100f;border:2px solid #12302f;transform-origin:50% -8px}
+.sg i{position:absolute;inset:-2px;border-radius:5px;border:2px solid #bfeee2;background:radial-gradient(90% 120% at 50% 20%,#1d7d70,#0f574f 60%,#0a4039);box-shadow:0 0 16px rgba(90,220,200,.38);opacity:0;transition:opacity .07s}
+.sg div{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;color:#fff;line-height:1.05;white-space:nowrap;opacity:0;font-weight:700}
+.sg b{font-size:15px}.sg span{font-size:23px}.on i,.on div{opacity:1}
+#tot{text-align:center;color:#eef4e8;text-shadow:0 0 12px #02080b,0 0 4px #02080b,0 2px 10px #02080b}
+#tot b,#tot span{display:block;font-weight:700;line-height:1.08}
+#veil{inset:0;background:var(--night);pointer-events:none}
+#grain{inset:0;pointer-events:none;background:radial-gradient(120% 90% at 50% 52%,transparent 52%,rgba(1,5,7,.62));mix-blend-mode:normal}
+.tall #board{left:10px;right:10px;top:12px;height:58px;font-size:min(44px,calc((100vw - 48px)/8.05))}
+.tall #sg{left:10px;right:10px;top:80px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tall #tot{left:0;right:0;bottom:16px}.tall #tot b{font-size:min(40px,9.8vw)}.tall #tot span{font-size:min(20px,5vw)}
+body:not(.tall) #board{left:16px;top:16px;width:min(24vw,300px);padding:10px 8px 12px;font-size:min(5.2vw,62px)}
+body:not(.tall) #sg{right:16px;top:50%;margin-top:-108px;width:min(20vw,216px);gap:16px}
+body:not(.tall) #tot{left:16px;bottom:26px;width:min(30vw,330px);text-align:left}body:not(.tall) #tot b{font-size:min(3.3vw,38px)}body:not(.tall) #tot span{font-size:min(2vw,20px)}
+footer{padding:10px 12px calc(10px + env(safe-area-inset-bottom))}
+nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;max-width:560px;margin:auto}
+nav button{min-height:48px;border:2px solid var(--line);border-radius:6px;font-weight:700;font-size:16px}
+nav button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--night)}
+@media (max-width:379px){.sg b{font-size:14px}}
+@media (max-height:520px){header{padding:4px 10px}footer{padding:4px 10px 6px}nav button{min-height:44px}body:not(.tall) #board{padding:5px 6px 6px;top:10px}body:not(.tall) #sg{gap:8px;margin-top:-92px}body:not(.tall) #tot{bottom:12px}body:not(.tall) #tot b{font-size:24px}body:not(.tall) #tot span{font-size:15px}.sg{height:50px}.sg b{font-size:14px}.sg span{font-size:20px}}
+</style>
+</head>
+<body>
+<header><h1>Tom’s Propel at City Beach</h1><button id="play" aria-label="Pause"><svg class="b" viewBox="0 0 18 18"><path d="M3 1h4v16H3zM11 1h4v16h-4z" fill="currentColor"/></svg><svg class="a" viewBox="0 0 18 18"><path d="M3 1l13 8-13 8z" fill="currentColor"/></svg></button></header>
+<main id="stage"><canvas role="img" aria-label="Tom’s red bike riding along City Beach at night, with the groyne lookout tower and Fremantle’s cranes behind it"></canvas><div id="grain"></div><div id="veil"></div><p id="wait">Building the beach</p><div class="t" id="board">FINAL FORM</div><div class="t" id="sg"></div><div class="t" id="tot"><b>About 18 W saved</b><span>at 30 km/h, estimated</span></div></main>
+<footer><nav aria-label="Hold a camera angle"><button data-k="side" aria-pressed="false">Side on</button><button data-k="quarter" aria-pressed="false">Quarter</button><button data-k="front" aria-pressed="false">Front on</button></nav></footer>
+<script>
+/*JS*/
+</script>
+</body>
+</html>
