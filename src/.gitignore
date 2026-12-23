@@ -1,0 +1,6 @@
+node_modules/
+package-lock.json
+out/
+shots/
+ref/
+__pycache__/

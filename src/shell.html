@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<title>Tom’s Propel</title>
+<meta name="claude:search" content="Interactive 3D page about Tom’s red, white and black 2015 aero road bike, set at City Beach in Perth at night. A 28 second film scans, explodes and rebuilds the bike, then you spin it and tap parts to see why each needs replacing, its price and status, and compare stock, refreshed and final form builds with a running cost and the watts each part saves. Night neon, wet road, street lamps, anime street-racing style. Bike upgrade planner, parts list, exploded view.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#02080b">
+<script>
+/*PARTS*/
+</script>
+<style>
+/*CSS*/
+</style>
+<style>
+/* Fonts: Dela Gothic One and Barlow Semi Condensed, both SIL Open Font License 1.1, cut down to the characters used here */
+/*FONTS*/
+</style>
+</head>
+<body data-mode="film" data-form="tall">
+<main id="stage">
+  <div id="scene">
+    <canvas role="img" aria-label="Tom’s red, white and black aero road bike on a wet road at City Beach at night"></canvas>
+    <div id="shade" aria-hidden="true"></div>
+    <div id="lock" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+    <div id="foot" aria-hidden="true"></div>
+    <div id="board" class="led" aria-hidden="true"><span>FINAL</span> <span>FORM</span></div>
+    <div id="signs" aria-hidden="true"></div>
+    <div id="tot"><b></b><span></span></div>
+    <div id="calls1" class="calls" aria-hidden="true"></div>
+    <div id="calls2" class="calls" aria-hidden="true"></div>
+    <div id="calls" class="calls"></div>
+    <div id="veil" aria-hidden="true"></div>
+  </div>
+
+  <div id="list" role="region" aria-label="Parts" tabindex="0" hidden></div>
+  <p id="wait"><span class="lamps" aria-hidden="true"><i></i><i></i><i></i></span>Building the beach</p>
+
+  <header id="top">
+    <h1>Tom’s Propel</h1>
+    <button class="key" id="btn-mute" aria-pressed="false" aria-label="Turn sound on"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true"><path d="M4 9h4l6-5v16l-6-5H4z" fill="currentColor"/><path class="off" d="M17 9l5 6M22 9l-5 6"/><path class="on" d="M17 8q3 4 0 8M20 5q5 7 0 14"/></svg><span id="mute-text">Sound off</span></button>
+    <button class="key" id="btn-skip">Skip</button>
+    <button class="key" id="btn-replay" hidden>Replay</button>
+  </header>
+
+  <div id="filmbar">
+    <div id="cap" data-tier="0"><div id="cap-title" class="led"></div><div id="cap-sub"></div></div>
+    <div id="hud"><small>Running cost</small><span id="hud-aud"></span><span id="hud-usd"></span><span id="hud-watts"></span></div>
+  </div>
+
+  <div id="turnbar">
+    <p id="hint">Drag to turn it, tap a part</p>
+    <button class="key" id="btn-turn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 12a8 4.6 0 1 1-4.6-4.2M12.6 4.6l3.2 3.1-3 3.3"/></svg><span></span></button>
+  </div>
+
+  <section id="panel" aria-label="Parts and costs">
+    <div id="pick">
+      <div class="seg" role="group" aria-label="Build">
+        <button data-build="stock" aria-pressed="false">Stock</button><button data-build="refreshed" aria-pressed="false">Refreshed</button><button data-build="final" aria-pressed="true">Final form</button>
+      </div>
+      <p id="build-why" aria-live="polite"></p>
+    </div>
+    <div id="tiers" role="group" aria-label="What’s bought in this build"></div>
+    <div id="total">
+      <p class="b meter"><span id="build-name"></span><span class="sum"><span id="build-aud"></span> <span class="us">+ <span id="build-usd"></span></span></span></p>
+      <button id="btn-watts" class="b"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 1L4 14h6l-1 9L20 9h-7z" fill="currentColor"/></svg><span id="build-watts"></span><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h15M13 5l7 7-7 7"/></svg></button>
+      <p class="fine"><small id="note"></small><small id="build-open" class="b"></small></p>
+    </div>
+    <article id="card" aria-live="polite" hidden>
+      <div class="bar"><span id="card-tier"></span>
+        <button class="sq" id="card-prev" aria-label="Previous part"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button>
+        <button class="sq" id="card-next" aria-label="Next part"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button>
+        <button class="sq" id="card-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+      <div class="body"><div class="row"><div><h2 id="card-name"></h2><p id="card-spec"></p></div><div><p id="card-price"></p><p id="card-qty"></p></div></div>
+      <p id="card-why"></p>
+      <div class="cw"><p><b id="card-watts"></b><span id="card-per"></span><span id="card-basis"></span></p><p id="card-wnote"></p></div></div>
+      <p class="stat"><b>Status</b><span id="card-status"></span></p>
+    </article>
+  </section>
+
+  <section id="watts" role="dialog" aria-modal="true" aria-labelledby="watts-title" hidden>
+    <div class="bar"><h2 id="watts-title">Watts saved</h2><button class="sq" id="watts-close" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></div>
+    <div id="watts-body" tabindex="0"></div>
+  </section>
+</main>
+<script>
+/*JS*/
+</script>
+</body>
+</html>
