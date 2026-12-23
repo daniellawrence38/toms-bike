@@ -24,7 +24,7 @@ export function makeStage(canvas, { keep = false, parts = globalThis.PARTS || PA
 
   /* put a described moment on screen */
   function draw(f) {
-    const wheel = f.d / WHEEL_R, crank = f.crank ?? (f.turn === null ? 0 : wheel * GEAR);
+    const wheel = f.d / WHEEL_R, crank = f.crank ?? f.roll / WHEEL_R * GEAR;
     const up = f.lift || 0; U.uTime.value = f.time; U.uLamps.value = lampX(f.d); bike.pose({ time: f.ms / 1000, wheel, crank, blur: f.blur, loose: f.loose });
     rig.position.set(f.x + r0 - Math.cos(f.a) * r0, f.y - Math.sin(f.a) * r0, 0); rig.rotation.set(f.lean, 0, f.a); road.feet.forEach((m, i) => { m.position.x = px(i ? 1184 : 400) + f.x; }); road.feet[1].visible = f.a < .02; road.feet[0].material.opacity = Math.max(0, 1 - up * 9); road.shade.position.x = f.x; road.shade.material.opacity = .45 / (1 + up * 3);
     tr.set(f.trail[0], f.trail[1]); gl.scale.set(f.tailS, f.tailS, 1); gl.material.opacity = f.tail; sp.m.uniforms.uA.value = f.spray; sp.o.visible = f.spray > .01; sk.set(f.hit); sc.set(f.scan ?? null, f.scan == null ? 0 : 1);
@@ -39,7 +39,7 @@ export function makeStage(canvas, { keep = false, parts = globalThis.PARTS || PA
   const key = s => [...s].sort().join();
   function explore(o, dt) {
     const g = live, still = !!(o.part || o.tier), s = setFor(o.build, o.part, o.tier), k = key(s); dt = Math.min(dt, 60);
-    if (last === F) { g.d = F.d; g.time = F.time; g.v = 1.6; g.crank = (F.turn === null ? 0 : F.d / WHEEL_R * GEAR); g.set = null; g.grime = 0; g.trail = .6; if (F.ms >= C.end - 60) { slow = 1; } else jump = true; vel = {}; }
+    if (last === F) { g.d = F.d; g.time = F.time; g.v = 1.6; g.crank = F.roll / WHEEL_R * GEAR; g.set = null; g.grime = 0; g.trail = .6; if (F.ms >= C.end - 60) { slow = 1; } else jump = true; vel = {}; }
     if (g.set !== k) { const was = g.names; g.names = itemsFor(s); const quick = g.set === null || jump || o.calm || still; g.from = quick ? null : was; g.wipe = quick ? 1 : 0; g.set = k; g.flash = less(g.names, was); g.age = 0; }
     g.wipe = Math.min(1, g.wipe + dt / 620); g.age += dt; g.ms += dt; g.still = clamp(g.still + (still ? dt : -dt) / 260); g.time += dt / 1000 * (o.calm ? 0 : 1);
     /* riding on, or rolling to a stop so the open part stands still */
@@ -52,7 +52,7 @@ export function makeStage(canvas, { keep = false, parts = globalThis.PARTS || PA
     if (still) { const p = .5 - .5 * Math.cos(g.ms / 1000 * TAU / 1.7), a = o.calm ? .42 : mix(.26, .52, p) + .5 * Math.exp(-g.age / 160) * 0, ids = o.part ? [o.part] : parts.filter(q => q.tier === o.tier).map(q => q.id);
       for (const id of ids) { const c = SHOWS[id].filter(n => on.includes(n)), best = c.length ? c.filter(n => n.split('-')[1] === c[0].split('-')[1]) : []; for (const n of best) { const it = bike.items[n]; it.hi(tint, a * (o.part && ['tyres', 'gp5000', 'wheels'].includes(id) ? .6 : 1) * g.still); if (XRAY.includes(id)) it.xray(true); } } }
     const fin = o.build === 'final', q = g.still, stock = o.build === 'stock'; g.grime += ((stock ? 1 : 0) - g.grime) * (1 - Math.exp(-dt / 200)); g.trail += ((fin && !still && !o.calm ? 1 : 0) - g.trail) * (1 - Math.exp(-dt / 300)); if (o.calm) { g.grime = stock ? 1 : 0; g.trail = 0; }
-    U.uLampI.value = mix(1, .30, q); U.uDim.value = .74 * q; U.uKey.value = mix(.20, .82, q); U.uGrime.value = g.grime * mix(1, .6, q); U.uLine.value = 0; U.uFlash.value = 0; U.uCut.value = wiping ? mix(1.25, -1.35, .5 - .5 * Math.cos(Math.PI * g.wipe)) : -9; U.uHot.value = wiping ? .95 * Math.sin(Math.PI * g.wipe) : 0; U.uHotC.value.setRGB(...(stock ? [1, .55, .25] : [.55, .95, 1]));
+    U.uLampI.value = mix(1, .30, q); U.uDim.value = .74 * q; U.uKey.value = mix(.24, .82, q); U.uGrime.value = g.grime * mix(1, .6, q); U.uLine.value = 0; U.uFlash.value = 0; U.uCut.value = wiping ? mix(1.25, -1.35, .5 - .5 * Math.cos(Math.PI * g.wipe)) : -9; U.uHot.value = wiping ? .95 * Math.sin(Math.PI * g.wipe) : 0; U.uHotC.value.setRGB(...(stock ? [1, .55, .25] : [.55, .95, 1]));
     const jig = stock && !still && !o.calm ? 1 : 0, r = Math.floor(g.ms / 84); return draw(Object.assign(G, { d: g.d, time: g.time, ms: g.ms, v: g.v, crank: g.crank, cam: view, x: 0, y: jig * Math.max(0, Math.sin(r * 12.9898) * .008 - .003), a: jig * (Math.sin(r * 78.233) * .003 + Math.sin(g.ms / 300) * .002), lean: fin && !still ? Math.sin(g.ms / 1100) * .006 : 0,
       blur: clamp(g.v / 12) * (1 - q), loose: stock ? 1 - q : 0, trail: [g.trail, g.trail * (.75 + .25 * Math.sin(g.ms / 47)) * mix(1, .6, clamp((view.az - 60) / 30))], tail: mix(fin ? .75 : .32, .1, q) * mix(1, .35, clamp((view.az - 60) / 28)), tailS: fin ? .40 : .2, spray: clamp(g.v / 9) * .8, burst: -1, scan: null, hit: null }));
   }

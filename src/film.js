@@ -10,7 +10,7 @@ const SPEED = [[0, 7], [C.squeak, 5.7], [C.freeze, 5], [C.freeze, 0], [C.flash -
 const CLOCK = [[0, 1], [C.freeze, 1], [C.freeze, .045], [C.flash - 40, .045], [C.flash, 1], [C.turn + 200, 1], [C.front - 400, .55], [C.end, .55]]; // time all but stops while the bike is taken apart
 export const LIFT = .52;
 export const D0 = 28.04, T0 = 6.4; // where the ride starts: sets which lamp and which wave are in the picture when time stops
-export const distAt = (f => t => D0 + f(t))(area(SPEED)), speedAt = level(SPEED), timeAt = (f => t => T0 + f(t))(area(CLOCK));
+export const distAt = (f => t => D0 + f(t))(area(SPEED)), speedAt = level(SPEED), timeAt = (f => t => T0 + f(t))(area(CLOCK)), D1 = distAt(C.freeze);
 
 /* ---------- camera: a list of shots. Each runs from one framing to another, then cuts ---------- */
 const blend = (a, b, u) => { const o = {}; for (const k in a) o[k] = k === 's' ? Math.exp(mix(Math.log(a.s), Math.log(b.s), u)) : mix(a[k], b[k] ?? a[k], u); return o; };
@@ -86,10 +86,11 @@ export function direct(t, L, bike, F) {
       if (u < 380) for (const n of s.gone) { const it = bike.items[n], v = u / 380, m = home(); it.show(true); m.x = -dir[0] * 260 * v - 60 * v; m.y = 900 * v * v - 150 * v; m.z = 520 * v; m.rz = -2.2 * v; m.rx = 1.3 * v; m.s = Math.max(.01, 1 - .5 * v); it.move(m); it.hi(c, .4 * (1 - v)); if (HIDDEN.includes(n)) it.show(false); }
       if (u < 520) { F.hit = { x: px(MOVES[id].at[0]), y: py(MOVES[id].at[1]), z: .10, u: u / 520, c, big: MOVES[id].grow ? 1.7 : 1, dir }; } kick += Math.exp(-u / 62) * Math.cos(u / 15) * (MOVES[id].grow ? .017 : .011); pulse = Math.max(pulse, Math.exp(-u / 90)); } }
 
+  const jolt = t - C.freeze; if (jolt >= 0 && jolt < 900) { pulse = Math.max(pulse, 1.7 * Math.exp(-jolt / 80)); kick += Math.exp(-jolt / 90) * Math.cos(jolt / 19) * .014; } // the moment time stops
   /* light. Riding: street lamps. Time stopped: the night draws back and a steady work light comes up. Each tier leaves the bike cleaner */
   const stop = ramp(t, C.freeze, C.freeze + 260, 'out') * (1 - ramp(t, C.clean2 + 150, C.charge - 60, 'sine')), fit = ramp(t, C.regroup, C.fit1);
   const FL = [0, 90, 200, 300, 390, 520], LV = [1, .25, 1, .15, .7, 0], q = t - (C.dark - 500); let lamp = 1; if (q > 0) { let i = 0; while (i < 5 && FL[i + 1] <= q) i++; lamp = LV[i]; } const back = ramp(t, C.flash - 40, C.flash + 60);
-  U.uLampI.value = Math.max(back, lamp * mix(1, mix(.10, .42, fit), stop)); U.uDim.value = Math.max(mix(0, mix(.86, .62, fit), stop), ramp(t, C.dark - 160, C.dark + 160)) * (1 - back); U.uKey.value = stop * mix(mix(.78, 1, ramp(t, C.scanEnd, C.explode1 + 200)), .74, fit) + .22 * (1 - stop) * (1 - ramp(t, C.dark - 400, C.dark)) * (t < C.flash ? 1 : 0);
+  U.uLampI.value = Math.max(back, lamp * mix(1, mix(.10, .42, fit), stop)); U.uDim.value = Math.max(mix(0, mix(.86, .62, fit), stop), ramp(t, C.dark - 160, C.dark + 160)) * (1 - back); U.uKey.value = stop * mix(mix(.78, 1, ramp(t, C.scanEnd, C.explode1 + 200)), .74, fit) + .22 * (1 - stop) * (t < C.flash ? 1 - ramp(t, C.dark - 400, C.dark) : 1);
   const cl1 = ramp(t, C.clean1, C.clean1 + 420, 'sine'), cl2 = ramp(t, C.clean2, C.clean2 + 380, 'sine'); U.uGrime.value = mix(mix(1, .34, cl1), 0, cl2);
   U.uLine.value = ramp(t, C.dark - 60, C.dark + 200) * (1 - ramp(t, C.flash - 60, C.flash + 60)); U.uFlash.value = t < C.flash - 30 ? pulse * .13 : ramp(t, C.flash - 30, C.flash + 30) * Math.exp(-Math.max(0, t - C.flash - 30) / 190);
   const w = ramp(t, C.wipe, C.flash - 150, 'sine'); U.uCut.value = t < C.dark ? 9 : t < C.flash ? mix(1.25, -1.35, w) : -9; U.uHot.value = both ? Math.sin(Math.PI * clamp(w * .98 + .01)) * .95 : 0; U.uHotC.value.setRGB(1, .74, .42);
@@ -102,7 +103,7 @@ export function direct(t, L, bike, F) {
   F.x = x; F.y = y; F.a = a; F.lean = t > C.swing ? Math.sin((t - C.swing) / 900) * .012 * ramp(t, C.swing, C.swing + 700) : 0;
 
   F.lift = LIFT * ramp(t, C.scanEnd - 100, C.explode1 + 200, 'sine') * (1 - ramp(t, C.regroup + 60, C.fit1 - 170, 'in')); y += F.lift; // it floats clear of the road while it is apart, so nothing flies into the ground
-  F.y = y; F.d = distAt(t); F.v = speedAt(t); F.time = timeAt(t); F.turn = still || both ? null : F.d; F.ms = t; // the crank stands at its drawn angle while time is stopped, so parts line up
+  F.y = y; F.d = distAt(t); F.v = speedAt(t); F.time = timeAt(t); F.roll = F.d - D1; F.ms = t; // the crank comes round to its drawn angle just as time stops, so the parts line up
   F.loose = t < C.freeze ? 1 : 0; F.blur = t < C.freeze ? ramp(F.v, 6, 14) * .4 : fin ? ramp(F.v, 3, 12) : 0;
   const on = ramp(t, C.flash + 10, C.flash + 90); F.trail = [ramp(t, C.flash + 10, C.flash + 360, 'out') * (.55 + .45 * ramp(F.v, 3, 9)), on * (.75 + .25 * Math.sin(t / 47)) * mix(1, .8, ramp(t, C.front - 1000, C.front))]; F.tail = fin ? mix(.35, .85, on) * mix(1, .3, ramp(t, C.turn, C.front - 300)) : still ? .12 : .35 + .2 * r[1]; F.tailS = fin ? .42 : .2; F.spray = still ? 0 : mix(.14, .85, on) * ramp(F.v, 1, 8);
   F.burst = t > C.flash - 90 && t < C.flash + 1700 ? (t - C.flash + 90) / 1790 : -1;

@@ -22,13 +22,13 @@ function layout() {
   document.body.classList.remove('tiered'); $('#turnbar').hidden = false;
   const el = $('#stage'), W = el.clientWidth, H = el.clientHeight, side = W > H && H < 520, wide = W >= 860 && !side; if (!W || !H) return;
   document.body.dataset.form = side ? 'side' : wide ? 'wide' : 'tall';
-  const css = getComputedStyle($('#top')), l = parseFloat(css.paddingLeft), r = parseFloat(css.paddingRight), head = $('#top').offsetHeight + (side ? 0 : 2), panel = $('#panel'), pw = panel.offsetWidth, room = () => H - head - panel.offsetHeight + 6;
+  const css = getComputedStyle($('#top')), l = parseFloat(css.paddingLeft), r = parseFloat(css.paddingRight), head = $('#top').offsetHeight + (side ? 0 : 2), panel = $('#panel'), pw = panel.offsetWidth, room = () => H - head - panel.offsetHeight;
   const film = { x: l, y: head, w: W - l - r, h: H - head - $('#filmbar').offsetHeight - parseFloat(getComputedStyle($('#filmbar')).bottom) - 8 };
   const ex = side ? { x: l, y: head, w: W - pw - l - 10, h: H - head - 10 } : { x: l, y: head, w: W - l - r, h: room() };
   const L = { W, H, film, ex, side, wide, tall: H > W * 1.05, turnH: stage ? $('#turnbar').offsetHeight : 0 };
   L.rest = { ...ex, h: ex.h - L.turnH }; $('#turnbar').style.cssText = `left:${ex.x}px;width:${ex.w}px;top:${ex.y + ex.h - L.turnH}px`;
   /* on tall screens the build total folds away while a tier is open, which gives that space to the bike */
-  L.exTier = ex; if (!side && !wide) { document.body.classList.add('tiered'); L.exTier = { ...ex, h: room() }; document.body.classList.remove('tiered'); }
+  L.exTier = ex; if (!side && !wide) { document.body.classList.add('tiered'); L.exTier = { ...ex, h: room() - 5 }; document.body.classList.remove('tiered'); }
   const list = $('#list').style; list.left = ex.x + 'px'; list.top = ex.y + 'px'; list.width = ex.w + 'px'; list.height = ex.h - 8 + 'px';
   /* both exploded beats share one camera: the first beat's labels set it, the second's lines are aimed again to suit */
   const K = L.tall ? 't' : 'd', X = EXPLODED[K], box = { x0: X[0], y0: X[1], w: X[2] - X[0], h: X[3] - X[1] }, spots = Object.fromEntries(PARTS.map(p => [p.id, spotOf(p.id, K)]));

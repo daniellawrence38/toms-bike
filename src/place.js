@@ -110,7 +110,7 @@ function sea() {
       c+=vec3(.10,.20,.19)*wide*.55; c+=vec3(.74,.90,.82)*(gl*(.16+a.x*step(.28,a.y)*1.0+e.x*.8*step(.4,e.y))+wide*(e.x*step(.72,e.y)+a.x*step(.8,a.y))*.55)*mix(.5,1.,px)*mix(1.,.30,smoothstep(.022,.05,w));
       float ci=smoothstep(1.2,1.62,b), col=b*260., cc=hs(vec2(floor(col),3.)); // lights of the south coast, drawn down the water
       c+=mix(vec3(1.,.66,.32),vec3(.82,.95,.90),step(.62,cc))*ci*step(.45,cc)*smoothstep(.5,.15,abs(fract(col)-.5))*exp(-w/(.0022+.006*cc))*(.25+.6*a.x+.5*e.x)*.62;
-      c*=mix(1.,.62,uDim*(1.-wide)); c+=grit(); gl_FragColor=vec4(c,1.);
+      c*=mix(1.,mix(.30,.20,max(wide*.6,smoothstep(.12,.5,c.g))),uDim); c+=grit(); gl_FragColor=vec4(c,1.);
     }`)); o.renderOrder = 20; o.frustumCulled = false; return o;
 }
 
@@ -143,7 +143,7 @@ function shore() {
         float in1=smoothstep(f+fw,f-fw,q), d=f-q; vec3 film=mix(sky*.75+vec3(.01,.05,.055),vec3(.035,.13,.145),smoothstep(0.,5.,d)); c=mix(c,film,in1*mix(.55,.9,smoothstep(0.,3.,d)));
         float lace=texture2D(uNz,vec2(X*${pm(.10)},(q-f*.6)*.16)).g, lace2=texture2D(uNz,vec2(X*${pm(.27)}+.4,(q-f*.8)*.36)).g, foam=in1*(smoothstep(.55+fw,.0,d)*1.0+smoothstep(.30,.75,lace*.7+lace2*.45)*exp(-d/3.4)*(1.15-k*.7));
         float oldL=smoothstep(.16,.0,abs(q-(wetTo+.1)))*.22*smoothstep(.35,.7,lace2+.2);
-        c=mix(c,vec3(.70,.83,.78)*(.78+.22*n1.b)+warm*.35,clamp(foam+oldL,0.,1.)*mix(.92,.5,uDim)); if(uDim>0.) c*=mix(1.,.20+.55*clamp(foam,0.,1.),uDim);
+        c=mix(c,vec3(.70,.83,.78)*(.78+.22*n1.b)+warm*.35,clamp(foam+oldL,0.,1.)*mix(.92,.6,uDim)); c*=mix(1.,.20,uDim);
       }
       if(q>-3.75) c*=mix(1.,.16,uDim);
       c=mix(c,skyLow(b)*.55,smoothstep(90.,900.,far)*.75); c+=grit(); gl_FragColor=vec4(c,1.);
@@ -176,7 +176,7 @@ function surf() {
       float foam=clamp(max(lip*(.6+.6*fine),max(roll,back*.85)),0.,1.);
       float mg=exp(-pow((b-(${(MOON[0] * RAD).toFixed(4)}))/.10,2.)), lit=clamp(puff*.75+up*.42-.12,0.,1.); vec3 white=mix(vec3(.13,.29,.31),vec3(.46,.64,.62),smoothstep(.12,.48,lit)); white=mix(white,vec3(.84,.95,.90),smoothstep(.42,.86,lit)); white*=1.+.12*mg; white+=WARM*.05*uLampI+WARM*uFlash*.10;
       c=mix(c,white,foam); float edge=smoothstep(0.,.35,v)*smoothstep(1.,.93,v+.10*(n-.4)), a=mix(edge*(face>.5?1.:up)*smoothstep(.02,.2,p)*(1.-smoothstep(.62,.9,p)),1.,foam)*smoothstep(0.,.08,v)*smoothstep(1.,.97,v)*smoothstep(1.,.88,p);
-      c*=mix(1.,mix(.20,.46,foam),uDim); c+=grit(); gl_FragColor=vec4(c,a*smoothstep(900.,500.,far)*smoothstep(255.,170.,vP.x));
+      c*=mix(1.,mix(.16,.17,foam),uDim); c+=grit(); gl_FragColor=vec4(c,a*smoothstep(900.,500.,far)*smoothstep(255.,170.,vP.x));
     }`, { transparent: true, depthWrite: false, side: T.DoubleSide });
   const o = new T.Mesh(g, m); o.renderOrder = -30; o.frustumCulled = false; return o;
 }

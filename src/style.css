@@ -75,7 +75,7 @@ body:not(.ready) #top button{visibility:hidden}
 #cap::before{content:"";position:absolute;left:7px;top:10px;bottom:10px;width:5px;border-radius:3px;background:var(--c);box-shadow:0 0 12px var(--g)}
 #cap[data-tier="0"]{--c:var(--lamp);--g:rgba(255,190,110,.5)}#cap[data-tier="1"]{--c:#ff5058;--g:rgba(255,40,60,.7)}#cap[data-tier="2"]{--c:#ffb21a;--g:rgba(255,140,10,.65)}#cap[data-tier="3"]{--c:#3fdcff;--g:rgba(0,190,255,.65)}
 #cap-title{position:relative;font-size:20px;line-height:1.12;color:var(--c);text-shadow:0 0 12px var(--g)}
-#cap-title::after{background-size:auto;opacity:.75}
+#cap-title::after{opacity:.75}@media (max-resolution:1.4dppx){#cap-title::after{opacity:.45}}
 #cap-sub{font-size:15px;line-height:1.2;margin-top:4px;font-weight:700}
 #hud{flex:none;width:116px;margin:7px 7px 7px 0;padding:0 0 0 11px;border-left:1px solid #2a4a4c;display:flex;flex-direction:column;justify-content:center;font-weight:700;line-height:1.16;font-variant-numeric:tabular-nums;white-space:nowrap;transform-origin:20% 50%}
 #hud small{font-size:13px;color:var(--mute)}#hud-aud{font-size:19px;color:var(--led)}#hud-usd{font-size:14px;color:var(--led)}
@@ -89,7 +89,7 @@ body:not(.ready) #top button{visibility:hidden}
 
 /* ---------- the dashboard ---------- */
 #panel{position:absolute;left:0;right:0;bottom:0;z-index:6;display:grid;gap:8px;padding:15px max(10px,var(--sr)) calc(9px + var(--safe)) max(10px,var(--sl));
-  background:radial-gradient(70% 34px at 50% 0,rgba(255,154,60,.2),rgba(255,154,60,0)),linear-gradient(#0c1f24,var(--dash) 46px,#040c0f);border-radius:50% 50% 0 0/13px 13px 0 0;box-shadow:inset 0 1.5px 0 rgba(255,206,150,.5),0 -1px 0 #000,0 -10px 34px rgba(2,8,11,.75);transition:transform .5s cubic-bezier(.05,.7,.1,1)}
+  background:radial-gradient(70% 34px at 50% 0,rgba(255,154,60,.2),rgba(255,154,60,0)),linear-gradient(#0c1f24,var(--dash) 46px,#040c0f);border-radius:50% 50% 0 0/13px 13px 0 0;box-shadow:inset 0 1.5px 0 rgba(255,206,150,.5),0 -1px 0 #000,0 -3px 9px rgba(2,8,11,.7);transition:transform .5s cubic-bezier(.05,.7,.1,1)}
 [data-mode=film] #panel{transform:translateY(calc(100% + 40px));visibility:hidden;transition:transform .25s ease-in,visibility 0s .25s}
 #pick{display:grid;gap:5px}
 .seg{display:grid;grid-template-columns:1fr 1.2fr 1.2fr;gap:4px;padding:3px;border-radius:9px;background:var(--well);box-shadow:inset 0 0 0 1px #17302f}
@@ -172,7 +172,7 @@ body:not(.ready) #top button{visibility:hidden}
 
 /* ---------- phones on their side: the dashboard stands on the right ---------- */
 [data-form=side]{--pw:calc(322px + var(--sr))}
-[data-form=side] #panel{left:auto;top:0;width:var(--pw);align-content:start;overflow:auto;gap:6px;padding:7px max(10px,var(--sr)) 6px 12px;border-radius:0;background:linear-gradient(90deg,#0d2126,var(--dash) 40px,#040c0f);box-shadow:inset 1.5px 0 0 rgba(255,206,150,.4),-10px 0 34px rgba(2,8,11,.7)}
+[data-form=side] #panel{left:auto;top:0;width:var(--pw);grid-template-rows:auto minmax(96px,1fr) auto;overflow:auto;gap:7px;padding:7px max(10px,var(--sr)) 6px 12px;border-radius:0;background:linear-gradient(90deg,#0d2126,var(--dash) 40px,#040c0f);box-shadow:inset 1.5px 0 0 rgba(255,206,150,.4),-3px 0 9px rgba(2,8,11,.7)}
 [data-form=side][data-mode=film] #panel{transform:translateX(calc(100% + 40px))}
 [data-form=side][data-mode=explore] #top{right:var(--pw);padding-right:10px}
 [data-form=side] #top h1{font-size:18px}

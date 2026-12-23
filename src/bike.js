@@ -147,13 +147,13 @@ const lowTint = (c, d = C.deep) => (u, th, p, n) => { const k = clamp(.5 - n[1] 
 function frame(k, B) {
   const all = Object.values(B), g = k.gloss, red = lowTint(C.red), wht = lowTint(C.white, C.grey), o = { list: all, col: red }, noSS = all.filter(b => b !== B.ss && b !== B.ss2);
   const near = a => [...a, ...Array.from({ length: 16 }, (_, i) => .625 + i * .025)]; // rows crowd towards the joints
-  g.body(B.top, { ...o, seg: 22, rows: near([0, .02, .05, .09, .15, .3, .5]) }).body(B.down, { ...o, seg: 26, rows: near([0, .03, .06, .09, .13, .18, .26, .38, .5]) }).body(B.seat, { ...o, list: noSS, seg: 20, rows: 28, col: (u, th, p, n) => cos(th) > .1 ? C.ink : red(u, th, p, n) }).body(B.head, { ...o, seg: 32, rows: 18, round: [2.5, 1.5] }).body(B.web, { ...o, seg: 22 }).body(B.shell, { ...o, seg: 24, cap: [1, 1] }).body(B.wedge, { ...o, seg: 16, rows: 5 });
+  g.body(B.top, { ...o, seg: 22, rows: near([0, .02, .05, .09, .15, .3, .5]) }).body(B.down, { ...o, seg: 26, rows: near([0, .03, .06, .09, .13, .18, .26, .38, .5]) }).body(B.seat, { ...o, list: noSS, seg: 20, rows: 28, col: (u, th, p, n) => cos(th) > .1 && u > .17 ? C.ink : red(u, th, p, n) }).body(B.head, { ...o, seg: 32, rows: 18, round: [2.5, 1.5] }).body(B.web, { ...o, seg: 22 }).body(B.shell, { ...o, seg: 24, cap: [1, 1] }).body(B.wedge, { ...o, seg: 16, rows: 5 });
   k.both(() => { g.body(B.cs, { ...o, list: all.filter(b => b !== B.ss && b !== B.ss2), col: wht, seg: 12, rows: 15, round: [3, 0] }).body(B.ss, { ...o, list: undefined, col: wht, seg: 14, rows: [0, .02, .06, .15, .3, .45, .6, .7, .76, .8, .84, .87, .9, .93, .96, 1], round: [3, 0] }); });
   /* paint: thin patches on the skin, crisp at any size */
   const L = { list: all }, band = (b, u0, u1, q0, q1, e, slant = 0) => (v, w) => { const t = mix(thq(q0, e), thq(q1, e), w); return [clamp(mix(u0, u1, v) + slant * cos(t)), t]; };
   for (const [a, b] of [[.12, .34], [.43, .60], [.69, .82]]) g.decal(B.head, band(B.head, a, b, .93, .02, 2.25, .02), 4, 7, { ...L, col: C.white });
-  g.decal(B.seat, band(0, .0, .72, 1, -.1, 2.6), 20, 5, { ...L, list: noSS, col: wht }).decal(B.seat, band(0, .72, 1, 1, -.1, 2.6), 9, 5, { ...L, list: noSS, col: C.ink });
-  for (let i = 0; i < 6; i++) { const u = .02 + i * .125; g.decal(B.seat, band(0, u, u + .055, 1, -.1, 2.6, -.018), 2, 5, { ...L, list: noSS, col: C.ink, lift: .9 }); }
+  g.decal(B.seat, band(0, .15, .72, 1, -.1, 2.6), 18, 5, { ...L, list: noSS, col: wht }).decal(B.seat, band(0, .72, 1, 1, -.1, 2.6), 9, 5, { ...L, list: noSS, col: C.ink });
+  for (let i = 1; i < 6; i++) { const u = .02 + i * .125; g.decal(B.seat, band(0, u, u + .055, 1, -.1, 2.6, -.018), 2, 5, { ...L, list: noSS, col: C.ink, lift: .9 }); }
   const taper = (u0, u1, qa, qb) => (v, w) => { const f = min(1, sin(PI * v) ** .8 * 1.6), m = (qa + qb) / 2; return [mix(u0, u1, v), thq(m + (qa - m) * f * (1 - 2 * w), 2.6)]; };
   g.decal(B.top, taper(.03, .5, .12, -.34), 20, 2, { ...L, col: C.ink }).decal(B.top, taper(.5, .70, .12, -.08), 12, 1, { ...L, col: C.white }).decal(B.down, taper(.06, .62, -.76, -.995), 20, 2, { ...L, col: C.ink }).decal(B.cs, taper(.36, .8, .15, -.35), 12, 2, { ...L, col: C.ink, one: true, lift: .9 }).decal(B.cs2, taper(.36, .8, .15, -.35), 12, 2, { ...L, col: C.ink, one: true, lift: .9 });
   /* dropouts, stay bridge */
@@ -168,7 +168,7 @@ function frame(k, B) {
 /* cyan light lines, final bike only */
 function frameLines(k, B) {
   const all = Object.values(B), line = (b, u0, u1, q, w, one) => k.cyan.decal(b, (v, x) => { const f = min(1, sin(PI * v) * 3); return [mix(u0, u1, v), thq(q + (x - .5) * w * f, 2.6)]; }, 26, 1, { list: all, lift: 1.1, one });
-  line(B.down, .07, .9, -.8, .14); line(B.top, .08, .74, -.78, .19); for (const b of [B.cs, B.cs2, B.ss, B.ss2]) line(b, .1, .85, -.6, .34, true);
+  line(B.down, .07, .86, -.8, .14); line(B.top, .08, .74, -.78, .19); for (const b of [B.cs, B.cs2, B.ss, B.ss2]) line(b, .1, .85, -.6, .34, true);
 }
 
 /* ---------- fork ---------- */
@@ -268,7 +268,7 @@ const runOn = (mesh, bt, ends) => { const u = mesh.material.uniforms; bt.seg.for
 function cassette(k, ph, fin) {
   const g = k.metal;
   const t = [11, 12, 13, 14, 15, 16, 17, 19, 21, 23, 25], c = fin ? [hex('#c4c1d2'), hex('#8782a0')] : [hex('#7b5b47'), hex('#54402f')]; t.forEach((n, i) => sprocket(g, 0, 0, Z_COG + (6 - i) * 3.55, 1.7, n, n === 17 ? ph : 0, max(12, (t[i - 1] || 9) * PITCH / TAU - 1), { col: c[i % 2], face: dim(c[1], fin ? .16 : .2), dish: .6, back: n === 25 }));
-  g.lathe(0, 0, [[[6, 59], [13, 59], [15, 57.5], [15, 50]]], { N: 20, col: fin ? C.steel : C.dull }).lathe(0, 0, [[[0, 57], [6, 57]]], { N: 12, col: C.soot }).lathe(0, 0, [[[21, 54], [21, 20.2]]], { N: 20, col: C.soot });
+  g.lathe(0, 0, [[[6, 59], [13, 59], [15, 57.5], [15, 50]]], { N: 20, col: fin ? C.steel : C.dull }).lathe(0, 0, [[[0, 57], [6, 57]]], { N: 12, col: C.soot }).lathe(0, 0, [[[21, 54], [21, 20.2]], [[20.4, 19.7], [20.4, 55]], [[20.4, 55], [0, 55]]], { N: 20, col: [C.soot, dim(c[1], .5), C.soot] });
   g.lathe(0, 0, [[[47, 20.2], [33, 20.2]], [[33, 20.2], [31, 19.6], [21, 19.6]]], { N: 25, col: [dim(c[1], .45), dim(c[0], .8)] }); for (let i = 0; i < 8; i++) { const a = i / 8 * TAU; g.lathe(cos(a) * .0398, sin(a) * .0398, [[[4.4, 20], [0, 20]]], { N: 8, col: [.02, .02, .03] }); } // carrier behind the biggest cog
   for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, q = (rr, da) => [cos(a + da) * rr * MM, sin(a + da) * rr * MM, .05915]; g.skin([[q(8, -.1), q(8, .1)], [q(11.4, -.07), q(11.4, .07)]], { wrap: false, col: C.soot, out: [0, 0, 1] }); } // lock ring splines
 }
@@ -293,7 +293,7 @@ function pedal(k, s) { // about its own axle, level
 const BRAKE = { front: [FRONT, 234, 1], rear: [REAR, 311, -1] };
 function brake(k, [c, deg, way]) {
   k.both(() => { const st = [[282, 3, 5, 5], [279, 13, 7, 6], [270, 23, 11, 6.5], [258, 26.5, 9, 5.5], [244, 27, 8, 5], [230, 26.5, 10, 5.5], [220, 25.5, 9, 5], [212, 24.5, 6, 4]], tn = [-sin(deg * PI / 180), -cos(deg * PI / 180), 0]; const q = resample(st, 22), pts = q.map(([r, z]) => { const p = polar(c, r, deg); return P3(p[0], p[1], z); });
-    k.satin.body(Body.path(pts, u => { const f = q[round(u * 22)]; return [f[2], f[3]]; }, { e: 3.4, up: () => tn }), { seg: 14, rows: 18, round: [2, 5], col: hex('#33303f') });
+    k.satin.body(Body.path(pts, u => { const f = q[round(u * 22)]; return [f[2], f[3]]; }, { e: 3.4, up: () => tn }), { seg: 12, rows: 16, round: [2, 5], col: hex('#33303f') });
     const b = polar(c, 221, deg + way), t = polar(c, 268, deg); k.satin.bolt(b[0], b[1], 28.5, 5, 3.5).bolt(t[0], t[1], 29, 4, 3); });
   const a = polar(c, 285, deg); k.satin.body(Body.path([P3(a[0], a[1], -9), P3(a[0], a[1], 12)], 4), { seg: 10, cap: [1, 1], col: C.steel });
 }
@@ -306,9 +306,9 @@ const ball = (g, x, y, z, rad, col) => { const b = g.count; for (const v of ICO)
 const capsule = (a, ra, b, rb, n = 7) => { const d = Math.atan2(b[1] - a[1], b[0] - a[0]) * 180 / PI, p = []; for (let i = 0; i <= n; i++) p.push(polar(a, ra, d + 90 + 180 * i / n)); for (let i = 0; i <= n; i++) p.push(polar(b, rb, d - 90 + 180 * i / n)); return p; };
 const arcBlock = (c, r0, r1, a0, a1, n = 5) => { const p = []; for (let i = 0; i <= n; i++) p.push(polar(c, r1, mix(a0, a1, i / n))); for (let i = n; i >= 0; i--) p.push(polar(c, r0, mix(a0, a1, i / n))); return p; };
 function pads(k, fin, end) { // rubber block with water grooves, metal shoe, bolt and washers
-  const [c, d0] = BRAKE[end], deg = d0 - (fin ? 0 : .7), L = fin ? 5.2 : 4.6, rub = hex(fin ? '#34303f' : '#5d463b'), shoe = hex(fin ? '#a7a3b8' : '#5b4a48'), at = polar(c, 242, deg), ax = [px(at[0]), py(at[1])]; k.both(() => {
+  const [c, d0] = BRAKE[end], deg = d0 - (fin ? 0 : .7), L = fin ? 5.2 : 4.6, rub = hex(fin ? '#34303f' : '#5d463b'), shoe = hex(fin ? '#5d5773' : '#5b4a48'), at = polar(c, 242, deg), ax = [px(at[0]), py(at[1])]; const M = fin ? k.satin : k.metal; k.both(() => {
     const cut = fin ? [[-1, -.36], [-.28, .28], [.36, 1]] : [[-1, .3], [.36, .8]]; cut.forEach(([a, b], i) => k.matt.plate(arcBlock(c, fin ? 236.4 : 238.6, 247.4, deg + a * L, deg + b * L, 3), fin ? 13.2 : 13.6 + i * .7, 15.6, { col: dim(rub, 1.12), back: true, bevel: fin ? .5 : 0 })); // on the old ones the grooves are nearly worn away and a corner is gone
-    k.matt.plate(arcBlock(c, fin ? 235.6 : 238, 248.2, deg - L, deg + L, 4), 15.4, 17.4, { col: rub }); k.metal.plate(arcBlock(c, fin ? 234.8 : 237.2, 249, deg - L - .5, deg + L + .25, 5), 17.2, 21.5, { col: shoe, side: dim(shoe, .8), bevel: 1.4 }); k.metal.plate(arcBlock(c, fin ? 238 : 240, 246, deg - L * .8, deg + L * .8, 4), 21.4, 22.1, { col: dim(shoe, .55), back: false });
+    k.matt.plate(arcBlock(c, fin ? 235.6 : 238, 248.2, deg - L, deg + L, 4), 15.4, 17.4, { col: rub }); M.plate(arcBlock(c, fin ? 234.8 : 237.2, 249, deg - L - .5, deg + L + .25, 5), 17.2, 21.5, { col: shoe, side: dim(shoe, .8), bevel: 1.4 }); M.plate(arcBlock(c, fin ? 238 : 240, 246, deg - L * .8, deg + L * .8, 4), 21.4, 22.1, { col: dim(shoe, .55), back: false });
     k.metal.lathe(ax[0], ax[1], [[[0, 27.4], [2, 27.4]], [[2, 27.4], [2.2, 28.4], [4, 28.4], [4.6, 27.6], [4.6, 25.4]], [[4.6, 25.4], [7.4, 25.2], [7.4, 23.9]], [[7.4, 23.9], [5.2, 23.6], [5.2, 21.6]]], { N: 12, col: fin ? [C.soot, C.steel, C.steel, C.black] : [C.soot, C.rust, C.dull, C.black] }); });
 }
 function frontMech(k) { // motor body on the seat tube, cage over the big ring
@@ -372,7 +372,7 @@ function tape(k, fin, wing = fin) { // wing = only the drops of an aero bar, els
   const fr = (u, t, r, tilt) => { const v = clamp(u + tilt * cos(t) * .008), p = B.at(v, t), m = B.mid(v); return add(m, sub(p, m), r); };
   k.both(() => { const seg = 14, RR = [], CC = [], j = Array.from({ length: wraps + 1 }, () => R()); for (let i = 0; i < wraps; i++) { const uh = mix(u0, .998, (i + .5) / wraps); if (uh > hood[0] + .035 && uh < hood[1] - .035 && i % 4) continue; const wob = fin ? 0 : (j[i] - .5) * 1.1; for (const [f, h, c] of fin ? [[0, .1, .5], [.12, 1, 1], [.9, .3, .92]] : [[0, .1, .5], [.14, 1, 1], [.92, .3, .92]]) { const u = mix(u0, .998, (i + f) / wraps), in0 = ease(hood[0] - .02, hood[0] + .02, u) * (1 - ease(hood[1] - .02, hood[1] + .02, u)), r = mix(15.2, 13.6, in0) + h * (fin ? .8 : 1.1) + wob; RR.push(Array.from({ length: seg }, (_, q) => fr(u, q / seg * TAU, r, 1))); CC.push(c); } }
     const nz = Array.from({ length: RR.length }, () => Array.from({ length: seg }, () => R())); k[kind].skin(RR, { col: (i, q) => { const c = fin ? C.red : C.tape; if (fin) return dim(c, CC[i] < .6 ? .3 : CC[i]); const v = (nz[i][q] + nz[max(0, i - 1)][q] + nz[i][(q + 1) % seg]) / 3; return dim(v > .65 ? C.white : v > .57 ? C.pink : v < .3 ? C.deep : c, CC[i] < .6 ? .4 : CC[i]); } });
-    const e = B.C[n], t = unit(sub(B.C[n], B.C[n - 3])); if (fin) k.satin.body(Body.path([add(e, t, -.003), add(e, t, .004)], 15.6), { seg: 18, round: [0, 6], col: C.black }); else k.matt.fan(RR[RR.length - 1], t, C.soot); });
+    k[kind].fan(RR[0], unit(sub(fr(u0, 0, 0, 0), fr(u0 + .02, 0, 0, 0))), dim(fin ? C.red : C.tape, .12)); const e = B.C[n], t = unit(sub(B.C[n], B.C[n - 3])); if (fin) k.satin.body(Body.path([add(e, t, -.003), add(e, t, .004)], 15.6), { seg: 18, round: [0, 6], col: C.black }); else k.matt.fan(RR[RR.length - 1], t, C.soot); });
   if (!fin) for (const s of [1]) { const a = barU(pts, 1122, 171), q = Array.from({ length: 13 }, (_, i) => Array.from({ length: 18 }, (_, j) => fr(a - .05 + i * .0042, j / 18 * TAU, 17.6, 1))); k.matt.skin(q, { col: i => i % 4 > 1 ? C.yellow : hex('#2e4a22') }); }
 }
 /* loose ends of tape: ribbons that flutter in the vertex shader */
@@ -386,17 +386,18 @@ function stemOld(k) { // steerer clamp to bar clamp
   const B = Body.tube([[1003, 192.5, 18, 17], [1022, 189, 18, 17], [1055, 182, 14.5, 14.5], [1085, 176.5, 15, 15], [1096, 174.5, 17, 17]], 26, keys([20, 19.5, 16.5, 19, 23]), { e: 3 }); k.satin.body(B, { seg: 22, round: [4, 0], cap: [0, 1], col: C.black });
   k.satin.body(Body.path([P3(1101, 174, -23), P3(1101, 174, 23)], 20.5), { seg: 22, cap: [1, 1], col: C.alloy }); k.gloss.decal(B, (v, w) => [mix(.5, .68, v), mix(1.05, 1.35, w)], 3, 2, { col: C.red }); for (const z of [-14, 14]) for (const y of [163, 185]) { const M = Body.path([P3(1112, y, z), P3(1118, y, z)], 3); k.metal.body(M, { seg: 8, cap: [1, 1], col: C.steel }); } k.metal.body(Body.path([P3(1006, 175.5), P3(1004.6, 171)], 15), { seg: 20, cap: [0, 1], round: [0, 0], col: C.alloy });
 }
-function barOld(k) { const pts = barPath(false, 70); k.both(() => k.metal.body(Body.path(pts, u => mix(15.6, 11.8, ease(.1, .2, u))), { seg: 16, rows: [0, .05, .1, .125, .15, .175, .2, .25, .3], col: C.alloy })); }
+function barOld(k, q) { const B = Body.path(barPath(false, 70), u => mix(15.6, 11.8, ease(.1, .2, u))); k.both(() => k.metal.body(B, { seg: 16, rows: [0, .05, .1, .125, .15, .175, .2, .25, .3], col: C.alloy })); q.both(() => q.metal.body(B, { seg: 12, rows: Array.from({ length: 25 }, (_, i) => mix(.3, 1, i / 24)), cap: [0, 1], col: C.alloy })); } // q = what the tape hides
 function wingBodies() {
   const stem = Body.edges(resample([[999, 175.5], [1016, 172], [1040, 166], [1066, 160], [1088, 158.5], [1106, 160.5], [1118, 165]], 26), resample([[1001, 206], [1018, 203], [1042, 199], [1068, 194], [1090, 187], [1108, 180.5], [1119, 175]], 26), keys([19.5, 21, 19, 18.5, 22, 30, 34]), { e: 2.8, k: .03 });
   const pts = barPath(true, 84), f = [[0, 29, 13], [.12, 28, 12.6], [.25, 26.5, 11.8], [.33, 24, 11.6], [.40, 17, 12], [.46, 12.5, 12], [1, 11.8, 11.8]], at = (u, j) => { let i = 1; while (i < f.length - 1 && f[i][0] < u) i++; return mix(f[i - 1][j], f[i][j], ease(f[i - 1][0], f[i][0], u)); };
   const half = s => Body.path(pts.map(p => [p[0], p[1], p[2] * s]), u => [at(u, 1), at(u, 2)], { up: [1, 0, 0], e: u => mix(2.35, 2, ease(.3, .45, u)), sk: u => -.26 * (1 - ease(.3, .44, u)), k: .03 }); return { stem, a: half(1), b: half(-1) };
 }
-function barNew(k, B) {
+function barNew(k, q, B) {
   const all = Object.values(B), o = { list: all, col: hex('#211e2b') }, wr = [0, .025, .05, .075, .1, .13, .16, .2, .25, .29, .32, .345, .37, .395, .42, .45, .5, .56]; // the rest is under the tape
   k.gloss.body(B.stem, { ...o, seg: 26, rows: 18, round: [6, 3] }).body(B.a, { ...o, seg: 22, rows: wr }).body(B.b, { ...o, seg: 22, rows: wr });
+  for (const b of [B.a, B.b]) q.gloss.body(b, { col: o.col, seg: 14, rows: Array.from({ length: 21 }, (_, i) => mix(.56, 1, i / 20)), cap: [0, 1] }); // drops, hidden by the tape while the bar is on the bike
   for (const [b, s] of [[B.a, 1], [B.b, -1]]) k.cyan.decal(b, (v, w) => [mix(0, .36, v), s * (.02 + (w - .5) * .12 * min(1, sin(PI * (.5 + v / 2)) * 4))], 26, 1, { list: all, lift: .8, one: true }); // light line along the leading edge
-  k.cyan.decal(B.stem, (v, w) => [mix(.12, .8, v), 1.72 + (w - .5) * .22 * min(1, sin(PI * v) * 2.5)], 16, 1, { list: all, lift: .8 }); k.metal.bolt(1012, 192, 21, 3.4, 1.6).bolt(1012, 192, -21, 3.4, 1.6, C.steel, -1);
+  k.cyan.decal(B.stem, (v, w) => [mix(.12, .66, v), 1.72 + (w - .5) * .22 * min(1, sin(PI * v) * 2.5)], 16, 1, { list: all, lift: .8 }); k.metal.bolt(1012, 192, 21, 3.4, 1.6).bolt(1012, 192, -21, 3.4, 1.6, C.steel, -1);
 }
 function clipons(k) {
   k.both(() => { const pts = even([[1003, 153, 46], [1080, 152, 45], [1160, 150, 41], [1214, 142, 37], [1258, 118, 34], [1291, 91, 32]].map(p => P3(...p)), 44), E = Body.path(pts, 11, { e: 2 }); k.satin.body(E, { seg: 12, rows: 20, col: hex('#24212d') }).body(Body.path(pts.slice(0, 5), 11.5), { seg: 16, col: C.black });
@@ -412,20 +413,21 @@ function computer(k) { // out-front mount, slim body, dark glass with a ride pro
   for (const q of [.3, .7]) s.body(Body.path([lerp(P3(1100, 138, -25), P3(1172, 124.5, -25), q), lerp(P3(1100, 138, -26.4), P3(1172, 124.5, -26.4), q)], [2, 5], { e: 4 }), { seg: 10, rows: 1, cap: [0, 1], col: C.alloy }).body(Body.path([lerp(P3(1100, 138, 25), P3(1172, 124.5, 25), q), lerp(P3(1100, 138, 26.4), P3(1172, 124.5, 26.4), q)], [2, 5], { e: 4 }), { seg: 10, rows: 1, cap: [0, 1], col: C.alloy }); // buttons
   s.body(Body.path([P3(1138, 146.5), P3(1136.6, 137)], [15, 15], { up: [1, 0, 0] }), { seg: 20, rows: 1, cap: [1, 0], col: C.alloy }); s.body(Body.path(even([P3(1112, 166, 0), P3(1121, 158, 0), P3(1131, 149, 0), P3(1140, 145, 0)], 10), [3.6, 10], { e: 3.4, up: [1, 0, 0] }), { seg: 14, cap: [1, 1], round: [1, 2], col: C.black });
 }
-function headset(k, fin) { // cover, spacers, two open bearings and the bolt that pulls them together. Built upright, z = mm up the steering axis, then laid along it
-  const g = k.metal, s = k.satin, race = fin ? C.steel : hex('#8a6048'), dark = fin ? C.black : hex('#4d3930'), bl = fin ? hex('#efeef6') : hex('#7d573f'), R = rng(12);
+function headset(k, q, fin) { // q = what is inside the head tube
+  // cover, spacers, two open bearings and the bolt that pulls them together. Built upright, z = mm up the steering axis, then laid along it
+  const g = q.metal, s = k.satin, race = fin ? C.steel : hex('#8a6048'), dark = fin ? C.black : hex('#4d3930'), bl = fin ? hex('#efeef6') : hex('#7d573f'), R = rng(12);
   s.lathe(0, 0, [[[14, 154.4], [19.4, 154.4]], [[19.4, 154.4], [19.8, 153.6], [21.4, 146.5], [21.4, 143.4]], [[21.4, 143.4], [13, 143.4]]], { N: 28, col: C.black }); hoop(s, 0, 0, 14, 19.6, 154.9, 164.4, fin ? C.alloy : hex('#4b4348'), 28, .7); hoop(s, 0, 0, 14, 19.6, 164.9, 177.5, C.black, 28, .7);
   for (const [z, r0, up] of [[128, 20, 1], [4, 24.6, -1]]) { const w = r0 - 7, zz = (a, b) => up > 0 ? [z + a, z + b] : [z + 13 - b, z + 13 - a]; // cup, balls, cone
     hoop(g, 0, 0, w - .5, r0, ...zz(0, 5), race, 26, 1); hoop(g, 0, 0, w - 1.5, r0 - 1.6, ...zz(9, 13), dark, 26, 1); g.lathe(0, 0, [[[w - .6, zz(4, 10)[1]], [w - .6, zz(4, 10)[0]]]], { N: 20, col: dim(race, .5) }); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; if (!fin && i % 6 === 2) continue; ball(g, cos(a) * (r0 - 3.4) * MM, sin(a) * (r0 - 3.4) * MM, zz(5, 9)[0] + 2 + (fin ? 0 : R() - .5), 2.9, bl); } }
   g.lathe(0, 0, [[[3.4, 143], [3.4, 5]]], { N: 8, col: fin ? hex('#8d88a2') : C.rust });
-  const o = P3(1061, 331.5), d = unit(sub(P3(1019.5, 196), o)), M = M4().makeBasis(new T.Vector3(d[1], -d[0], 0), new T.Vector3(0, 0, -1), new T.Vector3(...d)); M.setPosition(...o); k.xf(M);
+  const o = P3(1061, 331.5), d = unit(sub(P3(1019.5, 196), o)), M = M4().makeBasis(new T.Vector3(d[1], -d[0], 0), new T.Vector3(0, 0, -1), new T.Vector3(...d)); M.setPosition(...o); k.xf(M); q.xf(M);
 }
 const hose = (k, pts, r, col, o = {}) => k.satin.body(Body.path(even(pts.map(p => P3(...p)), round((o.n || 30) * .8)), r), { seg: 6, round: [1, 1], col });
 function cables(k, kind) {
-  if (kind === 'tidy') { const c = hex('#26222f'); hose(k, [[1106, 184, 14], [1102, 206, 19], [1080, 230, 26], [1052, 240, 24.5]], 2.6, c); hose(k, [[1106, 184, -14], [1102, 208, -19], [1080, 234, -26], [1050, 244, -24.5]], 2.6, c); hose(k, [[1044, 341, 9], [1038, 352, 8], [1030, 362, 5], [1020, 366, 2]], 2.4, c); hose(k, [[662, 312, 15], [640, 330, 21], [616, 352, 15], [603, 366, 6]], 2.4, c, { n: 18 }); for (const p of [[1051, 240, 23, 1], [1049, 244, -23, -1], [662, 312, 14, 1]]) k.metal.bolt(p[0], p[1], p[2], 4.2, 2.5, C.steel, p[3]); return; }
+  if (kind === 'tidy') { const c = hex('#26222f'); hose(k, [[1106, 184, 14], [1102, 206, 19], [1080, 230, 27], [1060, 240, 25.5], [1043, 243, 20]], 2.6, c); hose(k, [[1106, 184, -14], [1102, 208, -19], [1080, 234, -27], [1060, 244, -25.5], [1043, 247, -20]], 2.6, c); hose(k, [[1044, 341, 9], [1038, 352, 8], [1030, 362, 5], [1020, 366, 2]], 2.4, c); hose(k, [[662, 312, 15], [640, 330, 21], [616, 352, 15], [603, 366, 6]], 2.4, c, { n: 18 }); for (const p of [[1043, 243, 20.2, 1], [1043, 247, -20.2, -1], [662, 312, 14, 1]]) k.metal.bolt(p[0], p[1], p[2], 4.2, 2.5, C.steel, p[3]); return; }
   if (kind === 'new') { const c = hex('#211d2a'); // still has to find its way round the clip-ons, but in clean, even curves
-    hose(k, [[1112, 176, 88], [1142, 196, 82], [1152, 238, 62], [1122, 276, 40], [1080, 268, 30], [1052, 244, 25.5]], 2.8, c, { n: 40 }); hose(k, [[1104, 178, -78], [1122, 210, -66], [1130, 258, -38], [1112, 306, -4], [1076, 338, 12], [1046, 352, 10], [1021, 367, 3]], 2.8, c, { n: 40 }); hose(k, [[1106, 178, -104], [1136, 204, -98], [1132, 246, -66], [1090, 264, -34], [1050, 248, -25.5]], 2.6, c, { n: 34 }); hose(k, [[690, 308, 15], [660, 326, 22], [622, 350, 17], [602, 368, 7]], 2.8, c, { n: 22 });
-    for (const p of [[1051, 244, 24, 1], [1049, 248, -24, -1], [691, 308, 14, 1]]) k.metal.bolt(p[0], p[1], p[2], 4.2, 2.5, C.steel, p[3]); return; }
+    hose(k, [[1112, 176, 88], [1142, 196, 82], [1152, 238, 62], [1122, 276, 40], [1080, 270, 31], [1060, 256, 26.5], [1043, 247, 20]], 2.8, c, { n: 40 }); hose(k, [[1104, 178, -78], [1122, 210, -66], [1130, 258, -38], [1112, 306, -4], [1076, 338, 12], [1046, 352, 10], [1021, 367, 3]], 2.8, c, { n: 40 }); hose(k, [[1106, 178, -104], [1136, 204, -98], [1132, 246, -66], [1090, 264, -34], [1064, 258, -27], [1043, 251, -20]], 2.6, c, { n: 34 }); hose(k, [[690, 308, 15], [660, 326, 22], [622, 350, 17], [602, 368, 7]], 2.8, c, { n: 22 });
+    for (const p of [[1043, 247, 20.2, 1], [1043, 251, -20.2, -1], [691, 308, 14, 1]]) k.metal.bolt(p[0], p[1], p[2], 4.2, 2.5, C.steel, p[3]); return; }
   const c = hex('#3b3230'); hose(k, [[1118, 182, 92], [1150, 206, 84], [1165, 250, 62], [1140, 302, 40], [1082, 318, 31], [1030, 308, 27], [1000, 276, 23]], 3, c, { n: 44 }); hose(k, [[1100, 186, -78], [1112, 214, -62], [1128, 262, -34], [1124, 304, -6], [1096, 336, 14], [1058, 350, 30], [1030, 364, 10], [1021, 367, 3]], 3, c, { n: 44 }); hose(k, [[704, 304, 15], [690, 328, 24], [650, 334, 28], [614, 350, 20], [600, 372, 8]], 3, c, { n: 26 }); hose(k, [[1104, 186, -110], [1136, 226, -108], [1120, 286, -70], [1070, 300, -34], [1016, 288, -22]], 2.6, dim(c, .8), { n: 34 });
   for (const [dx, dy] of [[-15, -10], [-19, 1], [-13, 11]]) hose(k, [[1000, 276, 23], [1000 + dx * .6, 276 + dy * .5, 26], [1000 + dx, 276 + dy, 29]], .7, hex('#d9c9b0'), { n: 3 });
 }
@@ -434,7 +436,7 @@ function cables(k, kind) {
 function sock(k, s) {
   const F = [[16, -155], [14.5, -138], [13, -119], [11, -99], [9, -80], [9.5, -64], [15, -52], [25, -45], [36, -39.5], [48, -34], [56.5, -30], [61, -27.5]], H = [[-35, -152.5], [-34, -136], [-32, -118], [-29.5, -96], [-27.5, -74], [-29.5, -53], [-36, -35], [-32.5, -15.5], [-14, -11.5], [11, -11.5], [36, -11.5], [61, -12]], w = [33, 31.5, 28.5, 24, 19.5, 18.5, 20.5, 24.5, 28.5, 32, 32.5, 27.5], o = a => a.map(v => [v[0] + 792, v[1] + 870]);
   const B = Body.edges(resample(o(F), 34), resample(o(H), 34), keys(w), { e: 2.25, z: u => s * (PEDAL_Z + 7 * ease(.5, 1, u)) }), legs = u => 1 - ease(.46, .6, u), seg = 40, wht = C.white, low = hex('#c3c9d6');
-  k.cloth.body(B, { seg, rows: 22, round: [0, 13], mod: (u, t) => 1 + legs(u) * ease(.085, .1, u) * .024 * cos(round(t / TAU * seg) * PI), col: (u, t, p, n) => { const rib = round(t / TAU * seg) % 2 ? 1 - .22 * legs(u) * ease(.085, .1, u) : 1, h = clamp(.5 - n[1] * .8), c = lerp(wht, low, h * .8); return dim(c, rib * (.86 + .14 * ease(0, .5, u))); } });
+  k.cloth.body(B, { seg, rows: 19, round: [0, 13], mod: (u, t) => 1 + legs(u) * ease(.085, .1, u) * .024 * cos(round(t / TAU * seg) * PI), col: (u, t, p, n) => { const rib = round(t / TAU * seg) % 2 ? 1 - .22 * legs(u) * ease(.085, .1, u) : 1, h = clamp(.5 - n[1] * .8), c = lerp(wht, low, h * .8); return dim(c, rib * (.86 + .14 * ease(0, .5, u))); } });
   const rim = (u, m) => Array.from({ length: 22 }, (_, j) => { const p = B.at(u, j / 22 * TAU), c = B.mid(u); return add(c, sub(p, c), m); }), inn = [rim(0, 1), rim(0, .95).map(p => add(p, [0, .0012, 0])), rim(.004, .9), rim(.16, .86)]; k.cloth.skin(inn.slice(0, 3), { col: wht }); { const R = inn.slice(2), N = R.map(r => { const m = r.reduce((a, p) => add(a, p, 1 / 22), [0, 0, 0]); return r.map(p => unit(sub(m, p))); }); k.cloth.skin(R, { nrm: [N, dot(cross(sub(R[1][1], R[0][0]), sub(R[0][1], R[1][0])), N[0][0]) < 0], col: [.05, .07, .09] }); k.cloth.fan(R[1], [0, 1, 0], [.02, .03, .04]); }
   k.cyan.decal(B, (v, x) => [mix(.012, .078, v), x * TAU], 2, 30, { col: W1, one: true, lift: .7 }); // cuff
 }
@@ -442,26 +444,28 @@ function grime(k, F, K) { // old bike only: black tape holding things together, 
   const all = Object.values(F), R = rng(33), fk = undefined; k.matt.decal(F.head, (v, w) => { const t = (w - .5) * 3.5; return [mix(.40, .55, v) - .05 * cos(t) + .02 * sin(t), t]; }, 3, 22, { list: all, col: C.soot, one: true, lift: 1.2 }).decal(K.a, (v, w) => [mix(.655, .70, v) - .012 * cos(w * TAU), w * TAU], 3, 18, { list: fk, col: C.soot, one: true, lift: 1.2 });
   for (let i = 0; i < 22; i++) { const b = [F.down, F.top, F.cs, F.seat][i % 4], u = mix(.1, .8, R()), t = thq(mix(-.8, .5, R()), 2.6), a = .2 + .4 * R(), c = i % 3 ? hex('#3a1116') : C.grey; k.matt.decal(b, (v, w) => { const f = w * TAU; return [clamp(u + a * .012 * v * cos(f)), t + a * .06 * v * sin(f)]; }, 1, 6, { list: all, col: c, one: true, lift: 1.1 }); } // chips in the paint
 }
-function bracket(k, fin) { // threaded cups, open bearings, sleeve and axle: whole, for when it is out of the frame
-  const [x, y] = P3(...BB), g = k.metal, R = rng(8), cup = hex(fin ? '#4a4560' : '#6d4a36'), race = fin ? C.steel : hex('#96705a'), thread = fin ? C.steel : hex('#7a563f'); k.both(() => {
-    hoop(g, x, y, 26.5, 34, 40.5, 47, cup, 28, 1.4); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, q = (rr, da, z) => [x + cos(a + da) * rr * MM, y + sin(a + da) * rr * MM, z * MM]; g.skin([[q(30.4, -.075, 47.15), q(30.4, .075, 47.15)], [q(33.2, -.075, 47.15), q(33.2, .075, 47.15)]], { wrap: false, col: dim(cup, .25), out: [0, 0, 1] }); } // tool notches
-    g.lathe(x, y, [[[13, 43.2], [26.6, 43.2]]], { N: 20, col: C.soot }); hoop(g, x, y, 12, 17.6, 40, 47.6, race, 22, .8); hoop(g, x, y, 24.8, 26.8, 42, 47.4, race, 24, .5); // floor, inner and outer race
-    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; if (!fin && (i === 3 || i === 7)) continue; ball(g, x + cos(a) * .0212, y + sin(a) * .0212, 45.6 - (fin ? 0 : R() * .8), 3.1, fin ? hex('#efeef6') : hex(i % 3 ? '#8f5f3e' : '#6e5a50')); }
-    for (let i = 0; i < 5; i++) { const z = 40.5 - i * 3.6; g.lathe(x, y, [[[30.4, z], [30.4, z - 1.9]], [[30.4, z - 1.9], [29, z - 2.3], [29, z - 3.2], [30.4, z - 3.6]]], { N: 20, col: [thread, dim(thread, .3)] }); } g.lathe(x, y, [[[30.4, 22.5], [19, 22.5]]], { N: 20, col: dim(cup, .6) });
-    g.lathe(x, y, [[[8, 62], [12, 62]], [[12, 62], [12, 0]], [[0, 59], [8, 59], [8, 62]].slice(0, 2)], { N: 16, col: [C.steel, fin ? hex('#8d88a2') : hex('#6b5a55'), C.soot] }); g.lathe(x, y, [[[19.5, 23], [19.5, 0]]], { N: 20, col: fin ? C.black : hex('#4a3a34') }); });
+function bracket(k, q, fin) { // threaded cups, open bearings, sleeve and axle. q = what is inside the frame
+  const [x, y] = P3(...BB), g = k.metal, f = fin ? k.satin : g, R = rng(8), cup = hex(fin ? '#37323f' : '#6d4a36'), race = fin ? C.steel : hex('#96705a'), thread = fin ? C.steel : hex('#7a563f'); k.both(() => {
+    f.lathe(x, y, [[[26.5, 47], [32.6, 47]], [[32.6, 47], [34, 45.6]], [[34, 45.6], [34, 40.5]]], { N: 28, col: cup }); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU, p = (rr, da) => [x + cos(a + da) * rr * MM, y + sin(a + da) * rr * MM, .04715]; f.skin([[p(30, -.08), p(30, .08)], [p(32.6, -.08), p(32.6, .08)]], { wrap: false, col: dim(cup, .2), out: [0, 0, 1] }); } // tool notches
+    f.lathe(x, y, [[[13, 43.2], [26.6, 43.2]]], { N: 16, col: C.soot }); g.lathe(x, y, [[[12, 47.6], [17, 47.6]], [[17, 47.6], [17.6, 47], [17.6, 43]]], { N: 20, col: race }).lathe(x, y, [[[24.6, 43], [24.6, 47.4], [26.8, 47.4]]], { N: 24, col: race }); // floor, inner and outer race
+    for (let i = 0; i < 11; i++) { const a = i / 11 * TAU; if (!fin && (i === 3 || i === 7)) continue; ball(g, x + cos(a) * .0211, y + sin(a) * .0211, 45.6 - (fin ? 0 : R() * .8), 3.1, fin ? hex('#efeef6') : hex(i % 3 ? '#8f5f3e' : '#6e5a50')); }
+    g.lathe(x, y, [[[8, 62], [12, 62]], [[12, 62], [12, 42]], [[0, 59], [8, 59]]], { N: 16, col: [C.steel, fin ? hex('#8d88a2') : hex('#6b5a55'), C.soot] }); });
+  q.both(() => { const g = q.metal, f = fin ? q.satin : g; f.lathe(x, y, [[[34, 40.5], [30, 40.5]]], { N: 28, col: dim(cup, .7) });
+    for (let i = 0; i < 5; i++) { const z = 40.5 - i * 3.6; g.lathe(x, y, [[[30.4, z], [30.4, z - 1.9]], [[30.4, z - 1.9], [29, z - 2.3], [29, z - 3.2], [30.4, z - 3.6]]], { N: 22, col: [thread, dim(thread, .3)] }); } f.lathe(x, y, [[[30.4, 22.5], [19, 22.5]]], { N: 22, col: dim(cup, .6) }).lathe(x, y, [[[19.5, 23], [19.5, 0]]], { N: 20, col: fin ? C.black : hex('#4a3a34') }); });
 }
 function battery(k, fin) { // a round cell pack for the electronic gears, with its lead. Lives inside the seatpost
   const s = k.satin, a = P3(603, 276), b = P3(579, 191), at = t => lerp(a, b, t), shell = fin ? hex('#34303f') : hex('#4a4440'), B = Body.path([0, .06, .12, .3, .5, .7, .86, .93, 1].map(at), u => fin ? 9.6 : 9.6 + 1.7 * Math.exp(-(((u - .56) / .16) ** 2)), {}); // the old one has swollen
   s.body(B, { seg: 20, rows: 14, round: [2.5, 2.5], col: shell }); const band = (u0, u1, col, lift = .3) => s.decal(B, (v, w) => [mix(u0, u1, v), w * TAU], 3, 20, { col, one: true, lift }); band(.1, .13, C.steel); band(.88, .9, C.steel); band(.2, .47, fin ? C.red : hex('#7b3a34'));
   if (fin) for (let i = 0; i < 4; i++) s.decal(B, (v, w) => { const f = w * TAU; return [.56 + i * .06 + .016 * v * cos(f), u2 + .2 * v * sin(f)]; }, 1, 10, { col: hex('#d9fbf0'), lift: .5 }); // charge lights
-  else { for (const [u, t, q] of [[.02, 1.2, .5], [.05, 1.9, .4], [.97, 1.5, .5], [.94, .7, .35]]) s.decal(B, (v, w) => { const f = w * TAU, e = v * (1 + .25 * sin(f * 3 + q * 9)); return [clamp(u + .05 * e * cos(f)), t + q * e * sin(f)]; }, 2, 10, { col: hex('#a9c0a0'), lift: .5 }); band(.5, .53, C.soot, 2.1); band(.62, .65, C.soot, 1.9); } // crusted ends, held with string
+  else { for (const [u, t, q] of [[.02, 1.2, .5], [.05, 1.9, .4], [.97, 1.5, .5], [.94, .7, .35]]) s.decal(B, (v, w) => { const f = w * TAU, e = v * (1 + .25 * sin(f * 3 + q * 9)); return [clamp(u + .05 * e * cos(f)), t + q * e * sin(f)]; }, 2, 10, { col: hex('#a9c0a0'), lift: .5 }); band(.5, .53, C.soot, .7); band(.62, .65, C.soot, .7); } // crusted ends, held with string
   const c = fin ? C.black : hex('#3b3230'); s.body(Body.path([at(-.03), at(-.1)], fin ? 6 : 5.4), { seg: 14, round: [0, 1], cap: [0, 1], col: C.steel }); hose(k, fin ? [[605.4, 285, 0], [608, 294, 2], [612, 303, -2], [615, 312, 0]] : [[605.4, 285, 0], [608, 293, 4], [611, 300, -4], [613, 306, 3]], 2.4, c, { n: 14 }); s.body(Body.path(fin ? [P3(615, 312), P3(618, 321)] : [P3(613, 306, 3), P3(614, 309, 3)], fin ? 4.2 : 1.2), { seg: 10, cap: [1, 1], round: [1, 0], col: fin ? C.steel : C.gold });
 }
 
 /* Tier 2 bar: plain black aluminium. Round where the stem holds it (so the clip-ons still fit), then flat wing tops, then the same drops */
-function barAlloy(k) {
+function barAlloy(k, hid) { // hid = the drops, which the tape hides while the bar is on the bike
+ 
   const pts = even([[1100, 174, 0], [1100, 174, 30], [1100.5, 173.8, 58], [1105, 171.6, 90], [1110.5, 169.6, 130], [1115, 169, 162], [1121, 169.8, 188], ...DROP].map(p => P3(...p)), 96), z = p => abs(p[2]) / MM, q = pts.map(z), wing = p => ease(62, 92, p) * (1 - ease(172, 200, p)), at = u => { const f = u * 96, i = min(95, floor(f)), v = mix(q[i], q[i + 1], f - i), w = u < .5 ? wing(v) : 0, e = u < .5 ? ease(60, 190, v) : 1; return [mix(mix(15.9, 11.9, e), 21.5, w), mix(mix(15.9, 11.9, e), 7.6, w)]; }, uw = barU(pts, 1153, 173);
-  k.both(() => { const B = Body.path(pts, at, { up: [1, 0, 0], e: u => { const f = u * 96, i = min(95, floor(f)); return u < .5 ? mix(2, 2.5, wing(mix(q[i], q[i + 1], f - i))) : 2; } }); k.satin.body(B, { seg: 20, rows: Array.from({ length: 25 }, (_, i) => i / 24 * uw), col: hex('#242029') }); k.satin.body(Body.path([P3(1100, 174, 24.5), P3(1100, 174, 27)], 16.8), { seg: 24, cap: [1, 1], col: C.steel }); });
+  k.both(() => { const B = Body.path(pts, at, { up: [1, 0, 0], e: u => { const f = u * 96, i = min(95, floor(f)); return u < .5 ? mix(2, 2.5, wing(mix(q[i], q[i + 1], f - i))) : 2; } }); k.satin.body(B, { seg: 20, rows: Array.from({ length: 25 }, (_, i) => i / 24 * uw), col: hex('#242029') }); hid.both(() => hid.satin.body(B, { seg: 14, rows: Array.from({ length: 23 }, (_, i) => mix(uw, 1, i / 22)), cap: [0, 1], col: hex('#242029') })); k.satin.body(Body.path([P3(1100, 174, 24.5), P3(1100, 174, 27)], 16.8), { seg: 24, cap: [1, 1], col: C.steel }); });
   const B = Body.tube([[1003, 192.5, 17, 16], [1020, 189.4, 17, 16], [1052, 183, 13.5, 13.5], [1082, 177.4, 14, 14], [1096, 174.6, 16.5, 16.5]], 26, keys([19.5, 19, 16, 18.5, 23]), { e: 2.8 }); k.satin.body(B, { seg: 24, round: [5, 0], cap: [0, 1], col: hex('#201c27') });
   k.satin.body(Body.path([P3(1101, 174, -23), P3(1101, 174, 23)], 20.2), { seg: 26, cap: [1, 1], col: hex('#2b2733') }); for (const z of [-14, 14]) for (const y of [163.5, 184.5]) k.metal.body(Body.path([P3(1112, y, z), P3(1117.6, y, z)], 3), { seg: 8, cap: [1, 1], col: C.steel });
   k.satin.body(Body.path([P3(1005.6, 175.8), P3(1004.4, 171.6)], 15), { seg: 22, cap: [0, 1], col: C.black }); k.metal.body(Body.path([P3(1004.4, 171.6), P3(1004.1, 170.6)], 4), { seg: 8, cap: [0, 1], col: C.steel });
@@ -489,17 +493,18 @@ export function makeBike() {
   const kit = fn => { const k = new Kit(); fn(k); return k; };
   /* c = centre in drawing units, g8 = how much road dust it takes, build gets { add(kit, to, matrix), hub(at, kit), body, un } */
   const item = (name, c, g8, build) => {
-    const un = itemUniforms(), g = new T.Group(), body = new T.Group(), mats = {}, meshes = []; un.uG8.value = g8; g.name = name; g.visible = false; g.add(body); group.add(g);
+    const un = itemUniforms(), g = new T.Group(), body = new T.Group(), mats = {}, meshes = []; let inn, out = false, ray = false; un.uG8.value = g8; g.name = name; g.visible = false; g.add(body); group.add(g);
     const mat = kind => mats[kind] ??= GLOWS[kind] ? paint(GLOWS[kind][0], { glow: GLOWS[kind][1], rim: 0, gloss: .3 }, un) : paint('#ffffff', { ...PAINTS[kind], vertexColors: true }, un);
     const put = (m, to = body, M) => { if (M) m.applyMatrix4(M); m.updateMatrix(); m.matrixAutoUpdate = false; to.add(m); meshes.push(m); return m; };
     const add = (k, to, M) => { let m; for (const [kind, q] of Object.entries(k.g)) if (q.i.length) m = put(new T.Mesh(q.geo ??= q.build(), mat(kind)), to, M); return m; };
+    const inside = (k, M) => { if (!inn) { inn = new T.Group(); body.add(inn); } return add(k, inn, M); }; // parts buried in the frame: only drawn while the item is out of its place or x-rayed
     const hub = (at, k) => { const h = new T.Group(); h.position.set(px(at[0]), py(at[1]), 0); add(k, h); body.add(h); return h; };
-    build({ add, put, hub, body, un, mat });
+    build({ add, put, hub, inside, body, un, mat });
     const it = items[name] = { group: g, c, box: new T.Box3(), show(on) { g.visible = !!on; },
-      move({ x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {}) { g.position.set(home.x + x * S, home.y - y * S, home.z + z * S); g.rotation.set(rx, ry, rz); g.scale.setScalar(s); },
+      move({ x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, s = 1 } = {}) { g.position.set(home.x + x * S, home.y - y * S, home.z + z * S); g.rotation.set(rx, ry, rz); g.scale.setScalar(s); out = !!(x || y || z || rx || ry || rz || s !== 1); if (inn) inn.visible = out || ray; },
       hi(rgb, w = 1) { if (!rgb) { un.uHi.value.w = 0; return; } if (typeof rgb === 'string') rgb = tint[rgb] ??= hex(rgb); un.uHi.value.set(rgb[0] ?? rgb.r, rgb[1] ?? rgb.g, rgb[2] ?? rgb.b, w); },
-      side(v = 0) { un.uS.value = v; }, xray(on) { if (ray === !!on) return; ray = !!on; for (const m of meshes) { m.onBeforeRender = ray ? nearer : plain; m.onAfterRender = ray ? normalDepth : plain; } } };
-    let ray = false; const home = new T.Vector3(px(c[0]), py(c[1]), 0); list.push(it); it.settle = () => { g.updateMatrixWorld(true); const b = new T.Box3(); for (const m of meshes) { if (m.userData.free) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); it.box.union(b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); } it.box.getCenter(v3); if (abs(v3.z) > .012) home.z = v3.z; body.position.set(-home.x, -home.y, -home.z); it.move(); };
+      side(v = 0) { un.uS.value = v; }, xray(on) { if (ray === !!on) return; ray = !!on; if (inn) inn.visible = out || ray; for (const m of meshes) { m.onBeforeRender = ray ? nearer : plain; m.onAfterRender = ray ? normalDepth : plain; } } };
+    const home = new T.Vector3(px(c[0]), py(c[1]), 0); list.push(it); it.settle = () => { g.updateMatrixWorld(true); const b = new T.Box3(); for (const m of meshes) { if (m.userData.free) continue; if (!m.geometry.boundingBox) m.geometry.computeBoundingBox(); it.box.union(b.copy(m.geometry.boundingBox).applyMatrix4(m.matrixWorld)); } it.box.getCenter(v3); if (abs(v3.z) > .012) home.z = v3.z; body.position.set(-home.x, -home.y, -home.z); it.move(); };
     return it;
   }, tint = {};
 
@@ -515,7 +520,7 @@ export function makeBike() {
   const oldRun = chain('chain-old', oldChain, small, .5, { gloss: .35, metal: .15, rim: .7 }); chain('chain-new', newChain, small, .04, { gloss: .85, metal: .6, rim: .7 }); chain('chain-big', { geo: twin(newChain.geo), ends: newChain.ends }, big, .04, { gloss: .85, metal: .6, rim: .7 });
   for (const fin of [false, true]) {
     const v = fin ? '-new' : '-old', g8 = fin ? .05 : 1;
-    item('cassette' + v, REAR, fin ? .05 : .7, o => turn.push([o.hub(REAR, kit(k => cassette(k, small.W[0].ph, fin))), 52 / 17])); item('bb' + v, BB, g8, o => o.add(kit(k => bracket(k, fin))));
+    item('cassette' + v, REAR, fin ? .05 : .7, o => turn.push([o.hub(REAR, kit(k => cassette(k, small.W[0].ph, fin))), 52 / 17])); item('bb' + v, BB, g8, o => { const a = new Kit(), b = new Kit(); bracket(a, b, fin); o.add(a); o.inside(b); });
     item('crank' + v, BB, g8, o => { const h = o.hub(BB, new Kit()), inner = new T.Group(); inner.position.set(-px(BB[0]), -py(BB[1]), 0); h.add(inner); o.add(kit(k => crankSet(k, small.W[1].ph, fin)), inner); turn.push([h, 1]); for (const i of [0, 1]) { const p = o.hub(BB, pedals[i]); orbit.push([p, i ? -1 : 1]); } });
     item('mech' + (fin ? '-big' : '-old'), [440, 690], fin ? .05 : .9, o => { const bt = fin ? big : small, lo = new Kit(), up = new Kit(); o.add(kit(k => mech(k, bt, fin, [lo, up]))); [lo, up].forEach((k, i) => { const w = bt.W[2 + i]; turn.push([o.hub(w.c, k), w.s * 52 / w.n]); }); });
     ['front', 'rear'].forEach((key, i) => item((i ? 'padR' : 'padF') + v, i ? [566, 416] : [1040, 403], g8, o => o.add(kit(k => pads(k, fin, key)))));
@@ -527,13 +532,13 @@ export function makeBike() {
   for (const kind of ['old', 'new', 'gp']) for (const front of [true, false]) item((front ? 'tyreF-' : 'tyreR-') + kind, front ? FRONT : REAR, kind === 'old' ? 1 : .06, o => spin.push(o.hub(front ? FRONT : REAR, rubber[kind] || kit(k => tyre(k, 'old', front ? 5 : 11)))));
   /* cockpit */
   const lv = kit(levers), wb = wingBodies(); let flap;
-  item('bar-old', [1140, 215], 1, o => o.add(kit(k => { barOld(k); stemOld(k); }), undefined, bent)); item('bar-alloy', [1140, 215], .05, o => o.add(kit(barAlloy))); item('bar-carbon', [1130, 176], .05, o => o.add(kit(k => barNew(k, wb))));
+  item('bar-old', [1140, 215], 1, o => { const a = new Kit(), b = new Kit(); barOld(a, b); stemOld(a); o.add(a, undefined, bent); o.inside(b, bent); }); item('bar-alloy', [1140, 215], .05, o => { const a = new Kit(), b = new Kit(); barAlloy(a, b); o.add(a); o.inside(b); }); item('bar-carbon', [1130, 176], .05, o => { const a = new Kit(), b = new Kit(); barNew(a, b, wb); o.add(a); o.inside(b); });
   item('levers-old', [1190, 190], .9, o => o.add(lv, undefined, bent)); item('levers', [1190, 190], .3, o => o.add(lv));
   item('tape-old', [1145, 230], .6, o => { o.add(kit(k => tape(k, false)), undefined, bent); const rg = rags(o.un), geo = rg.g.build(); geo.setAttribute('aR', new T.BufferAttribute(new Float32Array(rg.aR), 2)); o.put(new T.Mesh(geo, rg.m), undefined, bent); flap = rg.m.uniforms; });
   item('tape-new', [1145, 230], .06, o => o.add(kit(k => tape(k, true, false)), undefined, bent)); item('tape-aero', [1145, 230], .05, o => o.add(kit(k => tape(k, true, true))));
   item('clipons', [1150, 128], .9, o => o.add(kit(clipons), undefined, bent)); item('computer', [1146, 132], .05, o => o.add(kit(computer)));
   for (const kind of ['old', 'new', 'tidy']) item('cables-' + kind, [1060, 270], kind === 'old' ? .9 : .05, o => o.add(kit(k => cables(k, kind))));
-  for (const fin of [false, true]) { const v = fin ? '-new' : '-old', g8 = fin ? .05 : .8; item('headset' + v, [1044, 275], g8, o => o.add(kit(k => headset(k, fin)))); item('battery' + v, [589, 230], g8 * .6, o => o.add(kit(k => battery(k, fin)))); item('saddle' + v, [555, 140], g8, o => o.add(kit(k => saddle(k, fin)))); item('cages' + v, [800, 540], g8, o => o.add(kit(k => cages(k, fin)))); }
+  for (const fin of [false, true]) { const v = fin ? '-new' : '-old', g8 = fin ? .05 : .8; item('headset' + v, [1044, 275], g8, o => { const a = new Kit(), b = new Kit(); headset(a, b, fin); o.add(a); o.inside(b); }); item('battery' + v, [589, 230], g8 * .6, o => o.inside(kit(k => battery(k, fin)))); item('saddle' + v, [555, 140], g8, o => o.add(kit(k => saddle(k, fin)))); item('cages' + v, [800, 540], g8, o => o.add(kit(k => cages(k, fin)))); }
   item('socks', [858, 640], 0, o => { for (const s of [1, -1]) orbit.push([o.hub(BB, kit(k => sock(k, s))), s]); });
 
   const A0 = ARM * PI / 180, R52 = 52 * PITCH / TAU * MM;
